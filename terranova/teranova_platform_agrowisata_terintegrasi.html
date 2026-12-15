@@ -1,0 +1,3305 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>TERANOVA — Wisata Tani Era Baru</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Plus Jakarta Sans"', 'sans-serif'],
+          },
+          colors: {
+            terra: {
+              green: '#2E6F40',
+              greenDark: '#1E4D2B',
+              greenLight: '#E8F3EB',
+              brown: '#6B4423',
+              brownLight: '#F3ECE6',
+              gold: '#EAB308',
+              goldLight: '#FEF9C3',
+              cream: '#FAF8F5',
+              ink: '#1E293B',
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      background-color: #E6E2DA;
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      color: #1E293B;
+      margin: 0;
+      padding: 0;
+    }
+    /* Custom scrollbar untuk nuansa native */
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+    /* Mobile Frame di Desktop */
+    @media (min-width: 640px) {
+      body {
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        min-height: 100vh;
+        padding: 16px;
+        background-image: radial-gradient(#CBD5E1 1px, transparent 1px);
+        background-size: 20px 20px;
+      }
+      #app-shell {
+        width: 412px;
+        height: 860px;
+        max-height: 94vh;
+        border-radius: 36px;
+        box-shadow: 0 25px 60px -15px rgba(30, 41, 59, 0.28), 0 0 0 10px #1E293B;
+        overflow: hidden;
+        position: relative;
+      }
+    }
+    @media (max-width: 639px) {
+      #app-shell {
+        width: 100vw;
+        min-height: 100vh;
+        position: relative;
+      }
+    }
+
+    /* Transisi layar halus */
+    .screen-fade {
+      animation: fadeSlideUp 0.24s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    @keyframes fadeSlideUp {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Shimmer Skeleton */
+    .skeleton {
+      background: linear-gradient(90deg, #EFECE6 25%, #F8F6F2 50%, #EFECE6 75%);
+      background-size: 200% 100%;
+      animation: shimmer 1.3s infinite;
+    }
+    @keyframes shimmer {
+      0% { background-position: 200% 0; }
+      100% { background-position: -200% 0; }
+    }
+  </style>
+</head>
+<body>
+  <!-- Bingkai Aplikasi Mobile -->
+  <div id="app-shell" class="bg-terra-cream flex flex-col mx-auto select-none">
+    <!-- Toast Notification Container -->
+    <div id="toast-container" class="fixed sm:absolute top-4 left-1/2 -translate-x-1/2 z-50 w-[90%] max-w-[370px] pointer-events-none flex flex-col gap-2"></div>
+
+    <!-- Modal / Bottom Sheet Container -->
+    <div id="modal-root" class="hidden fixed sm:absolute inset-0 z-40 bg-black/50 backdrop-blur-[1px] flex items-end sm:items-end justify-center"></div>
+
+    <!-- Main View Content -->
+    <main id="main-view" class="flex-1 overflow-y-auto no-scrollbar pb-24 relative"></main>
+
+    <!-- Bottom Navigation -->
+    <nav id="bottom-nav" class="hidden fixed sm:absolute bottom-0 left-0 right-0 bg-white/95 backdrop-blur-md border-t border-stone-200/80 px-2 py-1.5 z-30 flex justify-around items-center shadow-[0_-4px_20px_rgba(0,0,0,0.04)]"></nav>
+  </div>
+
+  <script>
+    /**
+     * ============================================================================
+     * 1. KONFIGURASI & MOCK DATA TERANOVA (TERPISAH & MUDAH DIUBAH)
+     * ============================================================================
+     */
+    const TERANOVA_CONFIG = {
+      brand: {
+        name: "TERANOVA",
+        tagline: "Wisata Tani Era Baru",
+        colors: {
+          primary: "#2E6F40",   // Hijau Daun
+          secondary: "#6B4423", // Cokelat Tanah
+          accent: "#EAB308",    // Kuning Panen
+          bg: "#FAF8F5"         // Krem Hangat
+        },
+        serviceFee: 5000,
+        childDiscountRate: 0.60, // Anak 3-12 th = 60% harga dewasa
+        seatLockMinutes: 15
+      },
+      categories: [
+        { id: "semua", label: "Semua", icon: "🌿" },
+        { id: "Kebun Buah", label: "Kebun Buah", icon: "🍓" },
+        { id: "Sayur & Hidroponik", label: "Hidroponik", icon: "🥬" },
+        { id: "Peternakan", label: "Peternakan", icon: "🐄" },
+        { id: "Perkebunan", label: "Teh & Kopi", icon: "☕" },
+        { id: "Sawah & Desa Wisata", label: "Desa Sawah", icon: "🌾" },
+        { id: "Edukasi/Workshop", label: "Workshop", icon: "🧑‍🌾" }
+      ],
+      vouchers: [
+        {
+          code: "TERANOVA10",
+          title: "Diskon 10% Pengguna Baru",
+          type: "percent",
+          value: 10,
+          maxDiscount: 35000,
+          minSpend: 80000,
+          desc: "Potongan 10% (maks. Rp 35.000) min. transaksi Rp 80.000"
+        },
+        {
+          code: "PANENRAYA",
+          title: "Potongan Panen Raya Rp 25.000",
+          type: "fixed",
+          value: 25000,
+          maxDiscount: 25000,
+          minSpend: 120000,
+          desc: "Hemat langsung Rp 25.000 untuk transaksi min. Rp 120.000"
+        },
+        {
+          code: "KELUARGATANI",
+          title: "Liburan Keluarga Hemat Rp 40.000",
+          type: "fixed",
+          value: 40000,
+          maxDiscount: 40000,
+          minSpend: 200000,
+          desc: "Khusus rombongan keluarga min. transaksi Rp 200.000"
+        }
+      ],
+      onboardingSlides: [
+        {
+          emoji: "🍓🌿",
+          gradient: "from-emerald-700 via-teal-600 to-lime-600",
+          badge: "Wisata Tani Era Baru",
+          title: "Petik Segar Langsung dari Kebun Pilihan",
+          desc: "Temukan puluhan destinasi agrowisata terverifikasi di Bandung Raya, Lembang, Ciwidey, Garut, hingga Cianjur."
+        },
+        {
+          emoji: "👨‍👩‍👧‍👦🌾",
+          gradient: "from-amber-700 via-orange-600 to-yellow-500",
+          badge: "Ramah Keluarga & Edukatif",
+          title: "Belajar Alam Sambil Liburan Bermakna",
+          desc: "Mulai dari memerah susu sapi, panen stroberi organik, hingga workshop kopi bersama petani lokal berpengalaman."
+        },
+        {
+          emoji: "🎟️⚡",
+          gradient: "from-green-800 via-emerald-700 to-teal-600",
+          badge: "Booking Instan & Transparan",
+          title: "Pesan Tiket Mudah, Masuk Pakai E-Tiket QR",
+          desc: "Pilih tanggal panen terbaik, kunci kuota sesi kunjunganmu, dan nikmati pengalaman tanpa antre panjang."
+        }
+      ],
+      destinations: [
+        {
+          id: "dest-1",
+          name: "Kebun Stroberi Organik Lembang",
+          category: "Kebun Buah",
+          city: "Lembang, Kab. Bandung Barat",
+          coords: { x: 48, y: 24, lat: "-6.8124, 107.6189" },
+          distanceKm: 12.4,
+          rating: 4.9,
+          reviewCount: 342,
+          verified: true,
+          harvestSeason: true,
+          kidFriendly: true,
+          popularScore: 98,
+          gradient: "from-rose-500 via-red-500 to-emerald-600",
+          heroEmoji: "🍓",
+          gallery: [
+            { emoji: "🍓", label: "Petik Stroberi Mencir", bg: "from-rose-500 to-red-600" },
+            { emoji: "🧺", label: "Keranjang Panen Segar", bg: "from-emerald-600 to-teal-700" },
+            { emoji: "🥤", label: "Kafe Jus & Selai Kebun", bg: "from-amber-500 to-orange-600" }
+          ],
+          description: "Kebun stroberi dataran tinggi berhawa sejuk di kaki Gunung Tangkuban Parahu. Menggunakan sistem tanam mulsa organik bebas pestisida keras sehingga buah aman langsung dicicipi anak-anak.",
+          openHours: "08.00 – 17.00 WIB (Setiap Hari)",
+          facilities: ["Parkir Luas", "Mushola", "Toilet Bersih", "Kafe Kebun", "Area Bermain Anak", "Toko Oleh-oleh"],
+          activities: ["Petik Stroberi Sendiri", "Edukasi Pembibitan", "Membuat Selai Stroberi"],
+          harvestCalendar: ["Jan", "Feb", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"],
+          cancellationPolicy: {
+            type: "Fleksibel",
+            refundPercentBefore24h: 100,
+            refundPercentUnder24h: 50,
+            summary: "Refund 100% jika dibatalkan minimal 24 jam sebelum jadwal kunjungan. Pembatalan kurang dari 24 jam dikenakan potongan 50%."
+          },
+          tickets: [
+            {
+              id: "t-1a",
+              name: "Tiket Masuk + Welcome Juice",
+              desc: "Akses seluruh area kebun, pemandu edukasi singkat, & 1 cup jus stroberi murni.",
+              priceAdult: 45000,
+              sessions: ["08.30 - 10.30", "10.30 - 12.30", "13.30 - 15.30"],
+              defaultQuota: 25
+            },
+            {
+              id: "t-1b",
+              name: "Paket Petik & Bawa Pulang 500gr",
+              desc: "Termasuk tiket masuk, keranjang panen, gunting khusus, dan 500gr stroberi segar.",
+              priceAdult: 85000,
+              sessions: ["08.30 - 10.30", "10.30 - 12.30", "13.30 - 15.30"],
+              defaultQuota: 18
+            },
+            {
+              id: "t-1c",
+              name: "Workshop Selai & Tanam Bibit",
+              desc: "Paket lengkap panen + kelas membuat selai stroberi & bawa pulang 1 polybag bibit.",
+              priceAdult: 135000,
+              sessions: ["09.30 - 12.00", "13.30 - 16.00"],
+              defaultQuota: 10
+            }
+          ],
+          reviews: [
+            { id: "r1", user: "Rina Kartika", date: "2 hari lalu", rating: 5, text: "Anak-anak senang banget bisa gunting stroberi sendiri! Buahnya manis dan ukurannya besar-besar.", photoEmoji: "🍓📸" },
+            { id: "r2", user: "Dimas Prakoso", date: "1 minggu lalu", rating: 5, text: "Akses mudah dari jalan raya Lembang, toilet bersih, dan pemandunya sabar menjelaskan cara merawat tanaman.", photoEmoji: "" },
+            { id: "r3", user: "Siti Nurhaliza", date: "2 minggu lalu", rating: 4, text: "Datang sesi pagi udaranya segar banget. Jus stroberinya kental tanpa pemanis buatan.", photoEmoji: "🥤✨" }
+          ]
+        },
+        {
+          id: "dest-2",
+          name: "Perkebunan Teh & Kopi Malabar Pangalengan",
+          category: "Perkebunan",
+          city: "Pangalengan, Kab. Bandung",
+          coords: { x: 42, y: 74, lat: "-7.1752, 107.5681" },
+          distanceKm: 38.5,
+          rating: 4.8,
+          reviewCount: 289,
+          verified: true,
+          harvestSeason: true,
+          kidFriendly: true,
+          popularScore: 95,
+          gradient: "from-emerald-800 via-green-700 to-lime-600",
+          heroEmoji: "🍵",
+          gallery: [
+            { emoji: "🍵", label: "Hamparan Kebun Teh Pagi", bg: "from-emerald-700 to-green-900" },
+            { emoji: "☕", label: "Roastery Kopi Arabika", bg: "from-amber-800 to-stone-800" },
+            { emoji: "🌄", label: "Sunrise Point Perkebunan", bg: "from-orange-500 to-amber-700" }
+          ],
+          description: "Nikmati kabut pagi di hamparan kebun teh bersejarah seluas 200 hektar yang berdampingan dengan kebun kopi Arabika Java Preanger. Wisatawan dapat ikut memetik pucuk teh dan menyeduh kopi manual.",
+          openHours: "06.30 – 16.30 WIB (Setiap Hari)",
+          facilities: ["Parkir Luas", "Mushola", "Toilet Bersih", "Kedai Kopi & Teh", "Spot Foto", "Area Piknik"],
+          activities: ["Tea Walk & Petik Pucuk", "Cupping Kopi Arabika", "Tur Pabrik Pengolahan Teh"],
+          harvestCalendar: ["Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov"],
+          cancellationPolicy: {
+            type: "Fleksibel",
+            refundPercentBefore24h: 100,
+            refundPercentUnder24h: 50,
+            summary: "Refund 100% hingga H-1 kunjungan. Pembatalan di hari-H mendapatkan refund 50%."
+          },
+          tickets: [
+            {
+              id: "t-2a",
+              name: "Tea Walk & Sunrise Experience",
+              desc: "Jalan santai dipandu pemetik teh lokal, topi caping pinjaman, dan teh hangat.",
+              priceAdult: 60000,
+              sessions: ["06.30 - 09.00", "09.30 - 12.00"],
+              defaultQuota: 30
+            },
+            {
+              id: "t-2b",
+              name: "Coffee & Tea Origin Workshop",
+              desc: "Petik ceri kopi/pucuk teh, tur pengolahan pascapanen, dan sesi manual brew.",
+              priceAdult: 145000,
+              sessions: ["09.00 - 12.00", "13.00 - 16.00"],
+              defaultQuota: 14
+            }
+          ],
+          reviews: [
+            { id: "r21", user: "Fajar Nugraha", date: "4 hari lalu", rating: 5, text: "Sesi 06.30 pemandangannya luar biasa! Kabut tipis di atas kebun teh bikin foto estetik semua.", photoEmoji: "🌄📷" },
+            { id: "r22", user: "Nadia Putri", date: "1 minggu lalu", rating: 5, text: "Workshop kopinya insightful banget, pulang-pulang paham proses honey & natural process.", photoEmoji: "☕🌿" },
+            { id: "r23", user: "Hendra Wijaya", date: "3 minggu lalu", rating: 4, text: "Jalan menuju lokasi cukup berliku tapi terbayar lunas sama suasana dan teh segarnya.", photoEmoji: "" }
+          ]
+        },
+        {
+          id: "dest-3",
+          name: "Ciwidey Highland Family Farm",
+          category: "Peternakan",
+          city: "Ciwidey, Kab. Bandung",
+          coords: { x: 26, y: 65, lat: "-7.1045, 107.4412" },
+          distanceKm: 31.0,
+          rating: 4.9,
+          reviewCount: 418,
+          verified: true,
+          harvestSeason: false,
+          kidFriendly: true,
+          popularScore: 99,
+          gradient: "from-amber-600 via-yellow-600 to-emerald-700",
+          heroEmoji: "🐄",
+          gallery: [
+            { emoji: "🐄", label: "Interaksi Sapi & Domba Merino", bg: "from-amber-600 to-yellow-700" },
+            { emoji: "🥛", label: "Edukasi Pasteurisasi Susu", bg: "from-sky-600 to-teal-700" },
+            { emoji: "🥕", label: "Memberi Pakan Kelinci", bg: "from-orange-500 to-amber-600" }
+          ],
+          description: "Peternakan edukatif berkonsep padang rumput Eropa di Ciwidey. Anak-anak dapat berinteraksi langsung dengan sapi perah Friesian Holstein, domba merino, serta belajar mengolah susu segar.",
+          openHours: "08.00 – 17.00 WIB (Setiap Hari)",
+          facilities: ["Parkir Luas", "Mushola", "Toilet Bersih", "Restoran Keluarga", "Area Bermain Anak", "Akses Stroller"],
+          activities: ["Memerah Susu Sapi", "Memberi Pakan Domba & Kelinci", "Workshop Keju Mozzarella"],
+          harvestCalendar: ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"],
+          cancellationPolicy: {
+            type: "Moderat",
+            refundPercentBefore24h: 80,
+            refundPercentUnder24h: 0,
+            summary: "Refund 80% jika dibatalkan minimal 24 jam sebelum kunjungan. Tidak ada refund untuk pembatalan di bawah 24 jam."
+          },
+          tickets: [
+            {
+              id: "t-3a",
+              name: "Tiket Terusan Edu-Farm + Pakan",
+              desc: "Tiket masuk, 1 botol susu pasteurisasi, dan 1 keranjang wortel/rumput pakan ternak.",
+              priceAdult: 75000,
+              sessions: ["08.30 - 11.00", "11.00 - 13.30", "14.00 - 16.30"],
+              defaultQuota: 35
+            },
+            {
+              id: "t-3b",
+              name: "Junior Farmer & Cheese Making",
+              desc: "Kostum petani cilik, praktik memerah susu, dan kelas membuat keju mozzarella.",
+              priceAdult: 165000,
+              sessions: ["09.30 - 12.00", "13.30 - 16.00"],
+              defaultQuota: 12
+            }
+          ],
+          reviews: [
+            { id: "r31", user: "Maya Andriani", date: "Kemarin", rating: 5, text: "Tempat paling bersih dan ramah stroller di Ciwidey! Anakku usia 4 tahun betah banget kasih makan domba.", photoEmoji: "🐑❤️" },
+            { id: "r32", user: "Budi Santoso", date: "5 hari lalu", rating: 5, text: "Susu segarnya enak, area makan luas, dan stafnya sangat memperhatikan kebersihan kandang.", photoEmoji: "" },
+            { id: "r33", user: "Larasati Dewi", date: "2 minggu lalu", rating: 5, text: "Workshop kejunya seru buat orang tua maupun anak. Sangat direkomendasikan untuk liburan akhir pekan.", photoEmoji: "🧀✨" }
+          ]
+        },
+        {
+          id: "dest-4",
+          name: "Hidroponik Edu-Farm Cisarua",
+          category: "Sayur & Hidroponik",
+          city: "Cisarua, Kab. Bandung Barat",
+          coords: { x: 38, y: 20, lat: "-6.7981, 107.5512" },
+          distanceKm: 16.8,
+          rating: 4.7,
+          reviewCount: 164,
+          verified: true,
+          harvestSeason: true,
+          kidFriendly: true,
+          popularScore: 84,
+          gradient: "from-lime-600 via-emerald-600 to-teal-700",
+          heroEmoji: "🥬",
+          gallery: [
+            { emoji: "🥬", label: "Greenhouse Selada & Kale", bg: "from-emerald-600 to-lime-600" },
+            { emoji: "🧪", label: "Cek Nutrisi AB Mix", bg: "from-teal-600 to-cyan-700" },
+            { emoji: "🥗", label: "Salad Bar Panen Sendiri", bg: "from-green-600 to-emerald-800" }
+          ],
+          description: "Greenhouse modern seluas 3.000 m² yang membudidayakan beragam sayuran premium seperti Romain, Kale, Pakcoy, dan Melon Jepang dengan teknologi NFT hidroponik ramah lingkungan.",
+          openHours: "08.30 – 16.00 WIB (Selasa – Minggu)",
+          facilities: ["Parkir Luas", "Mushola", "Toilet Bersih", "Salad Bar", "Toko Perlengkapan Hidroponik"],
+          activities: ["Panen Sayur Hidroponik", "Meracik Salad Segar", "Pelatihan Hidroponik Rumahan"],
+          harvestCalendar: ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"],
+          cancellationPolicy: {
+            type: "Fleksibel",
+            refundPercentBefore24h: 100,
+            refundPercentUnder24h: 50,
+            summary: "Refund 100% jika dibatalkan minimal 24 jam sebelum sesi dimulai."
+          },
+          tickets: [
+            {
+              id: "t-4a",
+              name: "Tur Greenhouse & Panen 2 Pack Sayur",
+              desc: "Edukasi pertanian modern + bebas petik 2 pack sayuran hidroponik untuk dibawa pulang.",
+              priceAdult: 55000,
+              sessions: ["09.00 - 11.00", "13.00 - 15.00"],
+              defaultQuota: 20
+            },
+            {
+              id: "t-4b",
+              name: "Kelas Instalasi Hidroponik Pemula",
+              desc: "Pelatihan 2,5 jam + pulang membawa 1 set starter kit hidroponik wick system lengkap.",
+              priceAdult: 185000,
+              sessions: ["09.30 - 12.00"],
+              defaultQuota: 8
+            }
+          ],
+          reviews: [
+            { id: "r41", user: "Anisa Rahma", date: "6 hari lalu", rating: 5, text: "Greenhouse-nya adem, bersih, dan super estetik. Sayur kale-nya renyah banget pas dibikin salad!", photoEmoji: "🥗💚" },
+            { id: "r42", user: "Rizky Ramadhan", date: "2 minggu lalu", rating: 4, text: "Ikut kelas instalasi pemula dan langsung berhasil panen selada di balkon rumah bulan ini.", photoEmoji: "" },
+            { id: "r43", user: "Dewi Sartika", date: "3 minggu lalu", rating: 5, text: "Cocok buat pelajar maupun pasangan muda yang mau belajar urban farming.", photoEmoji: "🌱" }
+          ]
+        },
+        {
+          id: "dest-5",
+          name: "Desa Wisata Padi Organik Cipanas Cianjur",
+          category: "Sawah & Desa Wisata",
+          city: "Cipanas, Kab. Cianjur",
+          coords: { x: 18, y: 32, lat: "-6.7341, 107.0425" },
+          distanceKm: 52.0,
+          rating: 4.9,
+          reviewCount: 215,
+          verified: true,
+          harvestSeason: true,
+          kidFriendly: true,
+          popularScore: 91,
+          gradient: "from-yellow-500 via-amber-500 to-emerald-700",
+          heroEmoji: "🌾",
+          gallery: [
+            { emoji: "🌾", label: "Terasering Padi Pandanwangi", bg: "from-amber-500 to-yellow-600" },
+            { emoji: "🚜", label: "Membajak Sawah Tradisional", bg: "from-stone-600 to-amber-800" },
+            { emoji: "🍱", label: "Liwetan Pinggir Sawah", bg: "from-emerald-700 to-green-800" }
+          ],
+          description: "Rasakan kearifan lokal petani padi Pandanwangi asli Cianjur. Wisatawan diajak turun ke pematang sawah, menanam benih padi (tandur), menangkap ikan di kolam sawah, dan makan siang liwetan.",
+          openHours: "07.30 – 16.00 WIB (Setiap Hari)",
+          facilities: ["Parkir Luas", "Mushola", "Toilet & Kamar Bilas", "Saung Istirahat", "Kuliner Tradisional"],
+          activities: ["Menanam & Panen Padi", "Tangkap Ikan Sawah", "Makan Liwet Daun Pisang"],
+          harvestCalendar: ["Feb", "Mar", "Apr", "Agu", "Sep", "Okt"],
+          cancellationPolicy: {
+            type: "Fleksibel",
+            refundPercentBefore24h: 100,
+            refundPercentUnder24h: 50,
+            summary: "Refund 100% minimal H-1. Bisa reschedule gratis 1x jika hujan deras."
+          },
+          tickets: [
+            {
+              id: "t-5a",
+              name: "Paket Petani Sehari + Makan Liwet",
+              desc: "Aktivitas tandur padi, tangkap ikan, pemandu desa, kamar bilas, dan makan siang liwet lengkap.",
+              priceAdult: 110000,
+              sessions: ["08.00 - 12.00", "12.30 - 16.00"],
+              defaultQuota: 24
+            },
+            {
+              id: "t-5b",
+              name: "Wisata Susur Pematang & Bajigur",
+              desc: "Trekking ringan keliling terasering sawah + sajian bajigur dan singkong keju hangat.",
+              priceAdult: 45000,
+              sessions: ["08.00 - 10.30", "14.00 - 16.00"],
+              defaultQuota: 30
+            }
+          ],
+          reviews: [
+            { id: "r51", user: "Galih Permana", date: "3 hari lalu", rating: 5, text: "Pengalaman masa kecil yang hidup lagi! Anak-anak kota wajib coba turun ke lumpur sawah seperti ini.", photoEmoji: "🌾🚜" },
+            { id: "r52", user: "Intan Permata", date: "1 minggu lalu", rating: 5, text: "Nasi liwet beras Pandanwangi-nya harum banget, kamar bilasnya juga bersih dan airnya segar.", photoEmoji: "🍱✨" },
+            { id: "r53", user: "Asep Sunandar", date: "2 minggu lalu", rating: 5, text: "Warga desanya ramah sekali, sangat edukatif untuk rombongan sekolah maupun keluarga.", photoEmoji: "" }
+          ]
+        },
+        {
+          id: "dest-6",
+          name: "Kebun Jeruk Dekopon & Madu Garut",
+          category: "Kebun Buah",
+          city: "Samarang, Kab. Garut",
+          coords: { x: 76, y: 68, lat: "-7.2112, 107.8245" },
+          distanceKm: 49.2,
+          rating: 4.8,
+          reviewCount: 193,
+          verified: true,
+          harvestSeason: true,
+          kidFriendly: true,
+          popularScore: 88,
+          gradient: "from-orange-500 via-amber-500 to-lime-600",
+          heroEmoji: "🍊",
+          gallery: [
+            { emoji: "🍊", label: "Kebun Jeruk Dekopon & Siam", bg: "from-orange-500 to-amber-600" },
+            { emoji: "🍯", label: "Panen Madu Trigona", bg: "from-yellow-600 to-amber-800" },
+            { emoji: "🏔️", label: "Panorama Gunung Cikuray", bg: "from-emerald-700 to-teal-800" }
+          ],
+          description: "Agrowisata terpadu di lereng Garut dengan panorama Gunung Cikuray. Pengunjung bisa memetik jeruk manis langsung dari pohon sekaligus melihat budidaya lebah madu kelulut (Trigona) tanpa sengat.",
+          openHours: "08.00 – 17.00 WIB (Setiap Hari)",
+          facilities: ["Parkir Luas", "Mushola", "Toilet Bersih", "Gazebo", "Toko Oleh-oleh"],
+          activities: ["Petik Jeruk Sepuasnya di Kebun", "Edukasi Lebah Madu Tanpa Sengat", "Panen Madu Langsung"],
+          harvestCalendar: ["Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov"],
+          cancellationPolicy: {
+            type: "Fleksibel",
+            refundPercentBefore24h: 100,
+            refundPercentUnder24h: 50,
+            summary: "Refund 100% jika dibatalkan minimal 24 jam sebelum jadwal kunjungan."
+          },
+          tickets: [
+            {
+              id: "t-6a",
+              name: "Tiket Masuk + Makan Jeruk di Kebun",
+              desc: "Bebas berkeliling kebun, makan jeruk langsung di tempat, dan edukasi lebah Trigona.",
+              priceAdult: 50000,
+              sessions: ["08.30 - 11.30", "13.00 - 16.00"],
+              defaultQuota: 28
+            },
+            {
+              id: "t-6b",
+              name: "Paket Panen Jeruk 1kg + Madu 150ml",
+              desc: "Termasuk tiket masuk, 1kg jeruk pilihan untuk dibawa pulang, dan 1 botol madu murni.",
+              priceAdult: 115000,
+              sessions: ["08.30 - 11.30", "13.00 - 16.00"],
+              defaultQuota: 15
+            }
+          ],
+          reviews: [
+            { id: "r61", user: "Wulan Guritno", date: "5 hari lalu", rating: 5, text: "Jeruknya manis tanpa biji dan lebah trigona-nya aman banget didekati anak-anak karena tidak menyengat!", photoEmoji: "🍊🍯" },
+            { id: "r62", user: "Taufik Hidayat", date: "2 minggu lalu", rating: 5, text: "View Gunung Cikuray dari gazebo kebun luar biasa indah di pagi hari.", photoEmoji: "🏔️" },
+            { id: "r63", user: "Siska Kohl", date: "1 bulan lalu", rating: 4, text: "Madu mentahnya segar banget langsung disedot dari sarang pot-nya.", photoEmoji: "" }
+          ]
+        },
+        {
+          id: "dest-7",
+          name: "Studio Tembikar & Eko-Print Dago Pakar",
+          category: "Edukasi/Workshop",
+          city: "Dago Atas, Kota Bandung",
+          coords: { x: 56, y: 34, lat: "-6.8621, 107.6312" },
+          distanceKm: 7.2,
+          rating: 4.9,
+          reviewCount: 178,
+          verified: true,
+          harvestSeason: false,
+          kidFriendly: true,
+          popularScore: 90,
+          gradient: "from-stone-600 via-amber-700 to-emerald-700",
+          heroEmoji: "🏺",
+          gallery: [
+            { emoji: "🏺", label: "Pottery Wheel Tanah Liat", bg: "from-amber-700 to-stone-800" },
+            { emoji: "🍃", label: "Botanical Eco-Print Kain", bg: "from-emerald-700 to-teal-800" },
+            { emoji: "🌲", label: "Hutan Pinus Dago Pakar", bg: "from-green-800 to-stone-800" }
+          ],
+          description: "Ruang kreatif di tengah rimbunnya hutan Dago Pakar yang memadukan seni kriya tanah liat organik dan pewarnaan kain alami (eco-print) menggunakan dedaunan dan bunga kebun lokal.",
+          openHours: "09.00 – 17.00 WIB (Setiap Hari)",
+          facilities: ["Parkir Luas", "Mushola", "Toilet Bersih", "Kafe Kebun", "Wi-Fi"],
+          activities: ["Workshop Pottery Wheel", "Kelas Eco-Print Tote Bag", "Meramu Teh Herbal Kebun"],
+          harvestCalendar: ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"],
+          cancellationPolicy: {
+            type: "Moderat",
+            refundPercentBefore24h: 80,
+            refundPercentUnder24h: 0,
+            summary: "Refund 80% minimal H-1 karena bahan workshop disiapkan khusus per peserta."
+          },
+          tickets: [
+            {
+              id: "t-7a",
+              name: "Workshop Botanical Eco-Print",
+              desc: "Memetik daun & bunga di taman, teknik pukul & kukus pada tote bag kanvas premium.",
+              priceAdult: 125000,
+              sessions: ["09.30 - 12.00", "13.30 - 16.00"],
+              defaultQuota: 12
+            },
+            {
+              id: "t-7b",
+              name: "Kelas Keramik Tanah Liat Organik",
+              desc: "Belajar membentuk mangkuk/cangkir di meja putar + pembakaran (hasil bisa diambil/dikirim).",
+              priceAdult: 155000,
+              sessions: ["10.00 - 12.30", "14.00 - 16.30"],
+              defaultQuota: 8
+            }
+          ],
+          reviews: [
+            { id: "r71", user: "Clarissa Putri", date: "3 hari lalu", rating: 5, text: "Dekat banget dari pusat kota Bandung tapi suasananya tenang di tengah pohon pinus. Hasil eco-print-nya cantik!", photoEmoji: "🍃👜" },
+            { id: "r72", user: "Kevin Sanjaya", date: "1 minggu lalu", rating: 5, text: "Seru buat ngedate bareng pasangan! Instruktur pottery-nya ramah dan hasil karya kami rapi.", photoEmoji: "🏺❤️" },
+            { id: "r73", user: "Amelia Zahra", date: "2 minggu lalu", rating: 4, text: "Tempatnya estetik dan teh herbal selamat datangnya harum sekali.", photoEmoji: "" }
+          ]
+        },
+        {
+          id: "dest-8",
+          name: "Peternakan Lebah & Taman Bunga Maribaya",
+          category: "Peternakan",
+          city: "Maribaya, Lembang",
+          coords: { x: 60, y: 22, lat: "-6.8289, 107.6542" },
+          distanceKm: 15.1,
+          rating: 4.7,
+          reviewCount: 149,
+          verified: true,
+          harvestSeason: true,
+          kidFriendly: true,
+          popularScore: 86,
+          gradient: "from-yellow-500 via-amber-600 to-rose-600",
+          heroEmoji: "🐝",
+          gallery: [
+            { emoji: "🐝", label: "Observasi Koloni Lebah Apis", bg: "from-amber-500 to-yellow-600" },
+            { emoji: "🌻", label: "Taman Bunga Nektar", bg: "from-rose-500 to-amber-500" },
+            { emoji: "🕯️", label: "Workshop Lilin Beeswax", bg: "from-orange-600 to-amber-800" }
+          ],
+          description: "Taman bunga nektar sekaligus pusat edukasi penyerbukan dan budidaya lebah madu Apis Cerana di lembah Maribaya. Pengunjung mengenakan baju pelindung khusus untuk melihat Ratu Lebah secara aman.",
+          openHours: "08.30 – 16.30 WIB (Setiap Hari)",
+          facilities: ["Parkir Luas", "Mushola", "Toilet Bersih", "Spot Foto", "Toko Oleh-oleh"],
+          activities: ["Observasi Kotak Lebah", "Panen Madu Sarang", "Membuat Lilin Aromaterapi Beeswax"],
+          harvestCalendar: ["Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov"],
+          cancellationPolicy: {
+            type: "Fleksibel",
+            refundPercentBefore24h: 100,
+            refundPercentUnder24h: 50,
+            summary: "Refund 100% jika dibatalkan minimal 24 jam sebelum kunjungan."
+          },
+          tickets: [
+            {
+              id: "t-8a",
+              name: "Tur Taman Bunga & Edukasi Lebah",
+              desc: "Peminjaman baju pelindung lebah, tur kotak stup, dan cicip madu multiflora segar.",
+              priceAdult: 65000,
+              sessions: ["09.00 - 11.00", "13.00 - 15.00"],
+              defaultQuota: 16
+            },
+            {
+              id: "t-8b",
+              name: "Workshop Lilin Beeswax & Madu Sarang",
+              desc: "Tur lebah + membuat 2 lilin aromaterapi lilin lebah alami + 1 box madu sarang 200gr.",
+              priceAdult: 130000,
+              sessions: ["10.00 - 12.00", "14.00 - 16.00"],
+              defaultQuota: 10
+            }
+          ],
+          reviews: [
+            { id: "r81", user: "Nadia Vega", date: "4 hari lalu", rating: 5, text: "Pakai baju astronot lebah bareng anak-anak jadi pengalaman tak terlupakan! Aman dan edukatif.", photoEmoji: "🐝🌻" },
+            { id: "r82", user: "Rangga Azof", date: "2 minggu lalu", rating: 4, text: "Taman bunganya terawat dan penjelasan tentang ekosistem lebah sangat membuka wawasan.", photoEmoji: "" },
+            { id: "r83", user: "Putri Marino", date: "3 minggu lalu", rating: 5, text: "Lilin beeswax hasil workshop wanginya lembut banget dan alami.", photoEmoji: "🕯️✨" }
+          ]
+        }
+      ]
+    };
+
+    /**
+     * ============================================================================
+     * 2. HELPER UTILITIES (FORMAT RUPIAH, TANGGAL, VALIDASI, QR & LOGO GENERATOR)
+     * ============================================================================
+     */
+    function renderTerranovaLogo(variant = "full") {
+      // Emblem SVG: Gunung berkabut, terasering sawah, & monogram TN hijau-emas
+      const emblemSvg = `
+        <svg viewBox="0 0 220 220" class="w-full h-full drop-shadow-sm" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <linearGradient id="tnGold" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#D4AF37"/>
+              <stop offset="50%" stop-color="#F3D06B"/>
+              <stop offset="100%" stop-color="#9E7B2F"/>
+            </linearGradient>
+            <linearGradient id="tnForest" x1="0%" y1="0%" x2="0%" y2="100%">
+              <stop offset="0%" stop-color="#225932"/>
+              <stop offset="100%" stop-color="#143D20"/>
+            </linearGradient>
+            <clipPath id="emblemClip">
+              <path d="M110,16 L150,70 L166,50 L202,102 A94,94 0 1,1 18,102 L68,42 Z" />
+            </clipPath>
+          </defs>
+
+          <!-- Bingkai Emas Luar -->
+          <path d="M110,13 L150,67 L166,47 L205,101 A97,97 0 1,1 15,101 L68,39 Z" fill="url(#tnGold)" />
+
+          <!-- Isi Emblem -->
+          <g clip-path="url(#emblemClip)">
+            <rect x="0" y="0" width="220" height="220" fill="url(#tnForest)" />
+            <!-- Puncak Salju / Cahaya Gunung -->
+            <polygon points="110,18 82,66 96,60 105,74 114,58 128,68" fill="#FAF8F5" />
+            <polygon points="166,50 146,80 158,74 166,86 175,72 184,78" fill="#FAF8F5" />
+            <path d="M22,105 Q55,75 88,98 T152,92 L198,105 L22,105 Z" fill="#FAF8F5" opacity="0.95" />
+
+            <!-- Garis Terasering Sawah -->
+            <path d="M15,112 Q85,108 145,135" fill="none" stroke="#FAF8F5" stroke-width="4.5" stroke-linecap="round" />
+            <path d="M15,126 Q75,124 128,154" fill="none" stroke="#FAF8F5" stroke-width="5" stroke-linecap="round" />
+            <path d="M22,144 Q68,144 108,175" fill="none" stroke="#FAF8F5" stroke-width="5.5" stroke-linecap="round" />
+            <path d="M36,166 Q65,168 88,195" fill="none" stroke="#FAF8F5" stroke-width="5.5" stroke-linecap="round" />
+            <path d="M205,112 Q150,112 112,142" fill="none" stroke="#FAF8F5" stroke-width="4.5" stroke-linecap="round" />
+            <path d="M205,128 Q155,130 120,162" fill="none" stroke="#FAF8F5" stroke-width="5" stroke-linecap="round" />
+            <path d="M192,148 Q155,152 128,184" fill="none" stroke="#FAF8F5" stroke-width="5.5" stroke-linecap="round" />
+
+            <!-- Monogram TN -->
+            <g stroke="#FAF8F5" stroke-width="5" stroke-linejoin="round">
+              <path d="M52,82 H112 V94 H90 V146 H74 V94 H52 Z" fill="#1B4D28" />
+              <path d="M106,82 H122 L152,126 V82 H166 V146 H151 L120,101 V146 H106 Z" fill="#1B4D28" />
+            </g>
+            <path d="M52,82 H112 V94 H90 V146 H74 V94 H52 Z" fill="#1B4D28" />
+            <path d="M106,82 H122 L152,126 V82 H166 V146 H151 L120,101 V146 H106 Z" fill="#1B4D28" />
+          </g>
+        </svg>
+      `;
+
+      if (variant === "badge") {
+        return `
+          <div class="inline-flex items-center gap-2.5">
+            <div class="w-11 h-11 rounded-2xl bg-terra-cream p-1 shadow-md flex-shrink-0 border border-amber-300/60">
+              ${emblemSvg}
+            </div>
+            <div class="leading-none text-left">
+              <span class="font-serif font-extrabold text-sm tracking-[0.14em] text-white block">TERRANOVA</span>
+              <span class="text-[8px] tracking-[0.14em] text-amber-200 font-semibold uppercase block mt-0.5">Wisata Tani Era Baru</span>
+            </div>
+          </div>
+        `;
+      }
+
+      if (variant === "compact") {
+        return `
+          <div class="inline-flex items-center gap-2">
+            <div class="w-8 h-8 flex-shrink-0">${emblemSvg}</div>
+            <span class="font-serif font-extrabold text-xs tracking-[0.12em] text-terra-greenDark">TERRANOVA</span>
+          </div>
+        `;
+      }
+
+      return `
+        <div class="flex flex-col items-center text-center">
+          <div class="w-36 h-36 mb-4">${emblemSvg}</div>
+          <h1 class="font-serif font-extrabold text-2xl tracking-[0.16em] text-terra-greenDark">TERRANOVA</h1>
+          <p class="text-[10px] font-bold tracking-[0.22em] text-terra-green uppercase mt-0.5">International Company</p>
+          <div class="w-40 h-[1.5px] bg-gradient-to-r from-transparent via-amber-500 to-transparent my-2"></div>
+          <p class="text-xs font-medium text-terra-greenDark/90">Where Land Meets Opportunity</p>
+        </div>
+      `;
+    }
+
+    function formatRupiah(amount) {
+      const num = Math.round(Number(amount) || 0);
+      return "Rp " + num.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+    }
+
+    function getTomorrowDateStr(daysAhead = 1) {
+      const d = new Date();
+      d.setDate(d.getDate() + daysAhead);
+      return d.toISOString().split("T")[0];
+    }
+
+    function formatDateIndo(dateStr) {
+      if (!dateStr) return "-";
+      const days = ["Min", "Sen", "Sel", "Rab", "Kam", "Jum", "Sab"];
+      const months = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
+      const parts = dateStr.split("-");
+      const d = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+      return `${days[d.getDay()]}, ${d.getDate()} ${months[d.getMonth()]} ${d.getFullYear()}`;
+    }
+
+    function generateBookingCode() {
+      const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+      let code = "TRN-";
+      for (let i = 0; i < 6; i++) {
+        code += chars.charAt(Math.floor(Math.random() * chars.length));
+      }
+      return code;
+    }
+
+    function generateQRSVG(seedText, size = 160) {
+      const grid = 15;
+      let hash = 2166136261;
+      for (let i = 0; i < seedText.length; i++) {
+        hash ^= seedText.charCodeAt(i);
+        hash += (hash << 1) + (hash << 4) + (hash << 7) + (hash << 8) + (hash << 24);
+      }
+
+      let rects = "";
+      for (let r = 0; r < grid; r++) {
+        for (let c = 0; c < grid; c++) {
+          const isTopLeft = r < 4 && c < 4;
+          const isTopRight = r < 4 && c >= grid - 4;
+          const isBottomLeft = r >= grid - 4 && c < 4;
+
+          let filled = false;
+          if (isTopLeft || isTopRight || isBottomLeft) {
+            const lr = isBottomLeft ? r - (grid - 4) : r;
+            const lc = isTopRight ? c - (grid - 4) : c;
+            filled = lr === 0 || lr === 3 || lc === 0 || lc === 3 || (lr === 1 && lc === 1);
+          } else {
+            const val = Math.abs(Math.sin(hash + r * 31 + c * 17));
+            filled = val > 0.48;
+          }
+
+          if (filled) {
+            rects += `<rect x="${c}" y="${r}" width="1" height="1" rx="0.18" fill="#1E293B"/>`;
+          }
+        }
+      }
+
+      return `
+        <div class="inline-flex items-center justify-center p-3 bg-white rounded-2xl border border-stone-200 shadow-sm">
+          <svg width="${size}" height="${size}" viewBox="0 0 ${grid} ${grid}" xmlns="http://www.w3.org/2000/svg">
+            ${rects}
+          </svg>
+        </div>
+      `;
+    }
+
+    /**
+     * ============================================================================
+     * 3. STATE STORE DI MEMORI (TANPA LOCALSTORAGE / SESSIONSTORAGE)
+     * ============================================================================
+     */
+    const state = {
+      route: "splash",
+      onboardingStep: 0,
+      isLoading: false,
+      selectedDestId: "dest-1",
+      galleryIndex: 0,
+      favorites: ["dest-1", "dest-3"],
+      destinations: JSON.parse(JSON.stringify(TERANOVA_CONFIG.destinations)),
+      quotaBookedMap: {
+        [`t-1b_${getTomorrowDateStr(1)}_08.30 - 10.30`]: 18 // Simulasi 1 sesi penuh
+      },
+      search: {
+        query: "",
+        category: "semua",
+        maxPrice: 200000,
+        minRating: 0,
+        kidFriendlyOnly: false,
+        facility: "",
+        sortBy: "popular",
+        viewMode: "list"
+      },
+      bookingDraft: {
+        step: 1,
+        destId: "dest-1",
+        ticketId: "t-1b",
+        date: getTomorrowDateStr(1),
+        session: "10.30 - 12.30",
+        adults: 2,
+        children: 1,
+        toddlers: 0,
+        contactName: "Alya Rahmawati",
+        contactEmail: "alya.rahmawati@email.id",
+        contactPhone: "081234567890",
+        notes: "",
+        voucherCode: "",
+        appliedVoucher: null,
+        paymentMethod: "QRIS"
+      },
+      activePaymentBookingId: null,
+      activeEticketBookingId: "BK-1001",
+      activeReviewBookingId: null,
+      bookingsTab: "active",
+      bookings: [
+        {
+          id: "BK-1001",
+          code: "TRN-89K2LM",
+          destId: "dest-1",
+          destName: "Kebun Stroberi Organik Lembang",
+          destCity: "Lembang, Kab. Bandung Barat",
+          destEmoji: "🍓",
+          ticketId: "t-1b",
+          ticketName: "Paket Petik & Bawa Pulang 500gr",
+          date: getTomorrowDateStr(2),
+          session: "08.30 - 10.30",
+          adults: 2,
+          children: 1,
+          toddlers: 0,
+          subtotal: 221000,
+          serviceFee: 5000,
+          discount: 22100,
+          total: 203900,
+          paymentMethod: "QRIS",
+          status: "active",
+          checkedIn: false,
+          reviewed: false,
+          createdAt: "Hari ini, 09:15",
+          contactName: "Alya Rahmawati",
+          contactPhone: "081234567890"
+        },
+        {
+          id: "BK-1000",
+          code: "TRN-45P9QW",
+          destId: "dest-3",
+          destName: "Ciwidey Highland Family Farm",
+          destCity: "Ciwidey, Kab. Bandung",
+          destEmoji: "🐄",
+          ticketId: "t-3a",
+          ticketName: "Tiket Terusan Edu-Farm + Pakan",
+          date: "2026-12-06",
+          session: "08.30 - 11.00",
+          adults: 2,
+          children: 0,
+          toddlers: 1,
+          subtotal: 150000,
+          serviceFee: 5000,
+          discount: 0,
+          total: 155000,
+          paymentMethod: "VA BCA",
+          status: "completed",
+          checkedIn: true,
+          reviewed: false,
+          createdAt: "4 Des 2026",
+          contactName: "Alya Rahmawati",
+          contactPhone: "081234567890"
+        }
+      ],
+      notifications: [
+        {
+          id: "n1",
+          type: "booking",
+          title: "E-Tiket Terbit! (TRN-89K2LM)",
+          body: "Pemesanan Paket Petik Stroberi Lembang berhasil dikonfirmasi. Siapkan QR saat tiba di lokasi.",
+          time: "2 jam lalu",
+          read: false,
+          targetRoute: "eticket",
+          bookingId: "BK-1001"
+        },
+        {
+          id: "n2",
+          type: "reminder",
+          title: "Pengingat Panen Musim Stroberi 🍓",
+          body: "Minggu ini puncak panen stroberi mencir di Lembang. Gunakan kode PANENRAYA untuk hemat Rp 25.000!",
+          time: "1 hari lalu",
+          read: false,
+          targetRoute: "explore"
+        },
+        {
+          id: "n3",
+          type: "review",
+          title: "Bagikan Ceritamu di Ciwidey Family Farm",
+          body: "Kunjunganmu telah selesai. Beri ulasan untuk membantu wisatawan keluarga lainnya.",
+          time: "3 hari lalu",
+          read: true,
+          targetRoute: "bookings"
+        }
+      ],
+      user: {
+        name: "Alya Rahmawati",
+        email: "alya.rahmawati@email.id",
+        phone: "081234567890",
+        city: "Kota Bandung",
+        memberLevel: "Sahabat Panen",
+        notifPush: true,
+        notifPromo: true,
+        partnerMode: false
+      },
+      partner: {
+        managedDestId: "dest-1",
+        scanInput: "TRN-89K2LM",
+        scanResult: null
+      }
+    };
+
+    let paymentTimerInterval = null;
+
+    /**
+     * ============================================================================
+     * 4. LOGIKA BISNIS: KUOTA, HARGA, VOUCHER, REFUND
+     * ============================================================================
+     */
+    function getDestinationById(id) {
+      return state.destinations.find(d => d.id === id) || state.destinations[0];
+    }
+
+    function getTicketById(dest, ticketId) {
+      return dest.tickets.find(t => t.id === ticketId) || dest.tickets[0];
+    }
+
+    function getQuotaKey(ticketId, dateStr, session) {
+      return `${ticketId}_${dateStr}_${session}`;
+    }
+
+    function getRemainingQuota(ticket, dateStr, session) {
+      const key = getQuotaKey(ticket.id, dateStr, session);
+      const booked = state.quotaBookedMap[key] || 0;
+      return Math.max(0, ticket.defaultQuota - booked);
+    }
+
+    function consumeQuotaForBooking(booking) {
+      const key = getQuotaKey(booking.ticketId, booking.date, booking.session);
+      const paxCount = booking.adults + booking.children;
+      state.quotaBookedMap[key] = (state.quotaBookedMap[key] || 0) + paxCount;
+    }
+
+    function releaseQuotaForBooking(booking) {
+      const key = getQuotaKey(booking.ticketId, booking.date, booking.session);
+      const paxCount = booking.adults + booking.children;
+      state.quotaBookedMap[key] = Math.max(0, (state.quotaBookedMap[key] || 0) - paxCount);
+    }
+
+    function calculateDraftPricing(draft) {
+      const dest = getDestinationById(draft.destId);
+      const ticket = getTicketById(dest, draft.ticketId);
+      const adultUnit = ticket.priceAdult;
+      const childUnit = Math.round(adultUnit * TERANOVA_CONFIG.brand.childDiscountRate);
+      const adultTotal = draft.adults * adultUnit;
+      const childTotal = draft.children * childUnit;
+      const subtotal = adultTotal + childTotal;
+      const serviceFee = TERANOVA_CONFIG.brand.serviceFee;
+
+      let discount = 0;
+      if (draft.appliedVoucher) {
+        const v = draft.appliedVoucher;
+        if (subtotal >= v.minSpend) {
+          if (v.type === "percent") {
+            discount = Math.min(v.maxDiscount, Math.round((subtotal * v.value) / 100));
+          } else {
+            discount = v.value;
+          }
+        }
+      }
+
+      const total = Math.max(0, subtotal + serviceFee - discount);
+      return { dest, ticket, adultUnit, childUnit, adultTotal, childTotal, subtotal, serviceFee, discount, total };
+    }
+
+    function calculateRefundAmount(booking) {
+      const dest = getDestinationById(booking.destId);
+      const policy = dest.cancellationPolicy;
+      const visitDate = new Date(booking.date + "T08:00:00");
+      const hoursDiff = (visitDate - new Date()) / (1000 * 60 * 60);
+      const pct = hoursDiff >= 24 ? policy.refundPercentBefore24h : policy.refundPercentUnder24h;
+      const refundAmount = Math.round((booking.total * pct) / 100);
+      return { pct, refundAmount, policy };
+    }
+
+    /**
+     * ============================================================================
+     * 5. ROUTER, TOAST, MODAL & SKELETON HELPER
+     * ============================================================================
+     */
+    function navigate(route, params = {}, withSkeleton = false) {
+      if (paymentTimerInterval) {
+        clearInterval(paymentTimerInterval);
+        paymentTimerInterval = null;
+      }
+      Object.assign(state, params);
+      state.route = route;
+      window.location.hash = `#/${route}`;
+
+      const mainEl = document.getElementById("main-view");
+      if (mainEl) mainEl.scrollTop = 0;
+
+      if (withSkeleton) {
+        state.isLoading = true;
+        renderApp();
+        setTimeout(() => {
+          state.isLoading = false;
+          renderApp();
+        }, 280);
+      } else {
+        renderApp();
+      }
+    }
+
+    function showToast(message, type = "info") {
+      const container = document.getElementById("toast-container");
+      if (!container) return;
+      const bgMap = {
+        success: "bg-terra-green text-white",
+        error: "bg-rose-600 text-white",
+        info: "bg-stone-800 text-white"
+      };
+      const iconMap = { success: "✅", error: "⚠️", info: "🌿" };
+
+      const toast = document.createElement("div");
+      toast.className = `${bgMap[type] || bgMap.info} px-4 py-3 rounded-2xl shadow-lg text-xs font-semibold flex items-center gap-2.5 transition-all duration-300 opacity-0 translate-y-[-8px]`;
+      toast.innerHTML = `<span class="text-base">${iconMap[type]}</span><span class="flex-1 leading-snug">${message}</span>`;
+      container.appendChild(toast);
+
+      requestAnimationFrame(() => {
+        toast.classList.remove("opacity-0", "translate-y-[-8px]");
+      });
+
+      setTimeout(() => {
+        toast.classList.add("opacity-0", "translate-y-[-8px]");
+        setTimeout(() => toast.remove(), 300);
+      }, 2800);
+    }
+
+    function openModal(htmlContent) {
+      const modalRoot = document.getElementById("modal-root");
+      modalRoot.innerHTML = `
+        <div class="bg-white w-full rounded-t-3xl p-5 max-h-[85%] overflow-y-auto shadow-2xl screen-fade" onclick="event.stopPropagation()">
+          <div class="w-10 h-1.5 bg-stone-300 rounded-full mx-auto mb-4"></div>
+          ${htmlContent}
+        </div>
+      `;
+      modalRoot.classList.remove("hidden");
+      modalRoot.onclick = closeModal;
+    }
+
+    function closeModal() {
+      const modalRoot = document.getElementById("modal-root");
+      modalRoot.classList.add("hidden");
+      modalRoot.innerHTML = "";
+    }
+
+    function renderSkeletonList() {
+      return `
+        <div class="p-4 space-y-4">
+          <div class="h-12 rounded-2xl skeleton"></div>
+          <div class="h-44 rounded-3xl skeleton"></div>
+          <div class="h-44 rounded-3xl skeleton"></div>
+          <div class="h-44 rounded-3xl skeleton"></div>
+        </div>
+      `;
+    }
+
+    /**
+     * ============================================================================
+     * 6. KOMPONEN KARTU DESTINASI REUSABLE
+     * ============================================================================
+     */
+    function toggleFavorite(destId, e) {
+      if (e) e.stopPropagation();
+      const idx = state.favorites.indexOf(destId);
+      if (idx > -1) {
+        state.favorites.splice(idx, 1);
+        showToast("Dihapus dari daftar favorit", "info");
+      } else {
+        state.favorites.push(destId);
+        showToast("Disimpan ke daftar favorit ❤️", "success");
+      }
+      renderApp();
+    }
+
+    function openDetail(destId) {
+      state.selectedDestId = destId;
+      state.galleryIndex = 0;
+      navigate("detail", {}, true);
+    }
+
+    function renderDestinationCard(dest, compact = false) {
+      const isFav = state.favorites.includes(dest.id);
+      const startPrice = dest.tickets[0].priceAdult;
+
+      if (compact) {
+        return `
+          <div onclick="openDetail('${dest.id}')" class="min-w-[235px] max-w-[235px] bg-white rounded-3xl shadow-sm border border-stone-200/70 overflow-hidden cursor-pointer active:scale-[0.98] transition flex-shrink-0">
+            <div class="h-32 bg-gradient-to-br ${dest.gradient} p-3.5 relative flex flex-col justify-between text-white">
+              <div class="flex justify-between items-start">
+                ${dest.harvestSeason
+                  ? `<span class="bg-terra-gold text-stone-900 text-[10px] font-extrabold px-2.5 py-0.5 rounded-full shadow-sm">🌾 Musim Panen</span>`
+                  : `<span class="bg-black/25 backdrop-blur-sm text-white text-[10px] font-semibold px-2.5 py-0.5 rounded-full">${dest.category}</span>`
+                }
+                <button onclick="toggleFavorite('${dest.id}', event)" aria-label="Favorit" class="w-8 h-8 rounded-full bg-white/25 backdrop-blur-md flex items-center justify-center text-sm">
+                  ${isFav ? "❤️" : "🤍"}
+                </button>
+              </div>
+              <div class="text-4xl self-end drop-shadow">${dest.heroEmoji}</div>
+            </div>
+            <div class="p-3.5">
+              <div class="flex items-center gap-1 text-[11px] text-stone-500 mb-1">
+                <span class="text-amber-500 font-bold">★ ${dest.rating}</span>
+                <span>(${dest.reviewCount})</span>
+                <span>•</span>
+                <span>${dest.distanceKm} km</span>
+              </div>
+              <h3 class="font-bold text-sm text-stone-800 line-clamp-1">${dest.name}</h3>
+              <p class="text-[11px] text-stone-500 line-clamp-1 mt-0.5">📍 ${dest.city}</p>
+              <div class="mt-2.5 pt-2 border-t border-stone-100 flex items-baseline justify-between">
+                <span class="text-[10px] text-stone-400">Mulai dari</span>
+                <span class="font-extrabold text-sm text-terra-green">${formatRupiah(startPrice)}</span>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      return `
+        <div onclick="openDetail('${dest.id}')" class="bg-white rounded-3xl shadow-sm border border-stone-200/70 overflow-hidden cursor-pointer active:scale-[0.99] transition">
+          <div class="h-36 bg-gradient-to-br ${dest.gradient} p-4 relative flex flex-col justify-between text-white">
+            <div class="flex justify-between items-start gap-2">
+              <div class="flex flex-wrap gap-1.5">
+                <span class="bg-white/95 text-terra-green text-[10px] font-extrabold px-2.5 py-0.5 rounded-full">✓ Terverifikasi</span>
+                ${dest.harvestSeason ? `<span class="bg-terra-gold text-stone-900 text-[10px] font-extrabold px-2.5 py-0.5 rounded-full">🌾 Musim Panen</span>` : ""}
+              </div>
+              <button onclick="toggleFavorite('${dest.id}', event)" aria-label="Simpan Favorit" class="w-9 h-9 rounded-full bg-black/25 backdrop-blur-md flex items-center justify-center text-base">
+                ${isFav ? "❤️" : "🤍"}
+              </button>
+            </div>
+            <div class="flex items-end justify-between">
+              <span class="text-[11px] font-semibold bg-black/30 backdrop-blur-sm px-2.5 py-1 rounded-xl">${dest.category}</span>
+              <span class="text-5xl drop-shadow-md">${dest.heroEmoji}</span>
+            </div>
+          </div>
+          <div class="p-4">
+            <div class="flex items-center justify-between text-xs text-stone-500 mb-1">
+              <span>📍 ${dest.city} • <strong>${dest.distanceKm} km</strong></span>
+              <span class="text-amber-600 font-bold">★ ${dest.rating} <span class="text-stone-400 font-normal">(${dest.reviewCount})</span></span>
+            </div>
+            <h3 class="font-extrabold text-base text-stone-800 leading-snug">${dest.name}</h3>
+            <div class="flex flex-wrap gap-1.5 mt-2">
+              ${dest.activities.slice(0, 2).map(a => `<span class="text-[10px] bg-terra-greenLight text-terra-green font-semibold px-2 py-0.5 rounded-md">${a}</span>`).join("")}
+            </div>
+            <div class="mt-3 pt-2.5 border-t border-stone-100 flex items-center justify-between">
+              <div>
+                <p class="text-[10px] text-stone-400">Tiket dewasa mulai</p>
+                <p class="font-extrabold text-base text-terra-green">${formatRupiah(startPrice)}</p>
+              </div>
+              <span class="bg-terra-green text-white text-xs font-bold px-4 py-2.5 rounded-xl">Lihat Detail</span>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    /**
+     * ============================================================================
+     * 7. LAYAR 1: SPLASH & ONBOARDING (3 SLIDE)
+     * ============================================================================
+     */
+    function renderSplashScreen() {
+      return `
+        <div class="min-h-full bg-terra-cream flex flex-col justify-between p-7 text-center screen-fade">
+          <div class="pt-4">
+            <span class="inline-block bg-terra-greenLight text-terra-green text-[11px] font-extrabold px-3.5 py-1 rounded-full">
+              Platform Agrowisata Jawa Barat
+            </span>
+          </div>
+
+          <div class="my-auto flex flex-col items-center">
+            ${renderTerranovaLogo("full")}
+            <p class="text-xs text-stone-500 max-w-[270px] mt-5 leading-relaxed">
+              Jelajahi kebun petik buah, perkebunan teh & kopi, hingga peternakan edukatif terbaik bersama keluarga.
+            </p>
+          </div>
+
+          <div class="space-y-2.5 pb-2">
+            <button onclick="navigate('onboarding')" class="w-full min-h-[50px] bg-terra-green hover:bg-terra-greenDark text-white font-extrabold text-sm rounded-2xl shadow-lg shadow-terra-green/25 transition active:scale-[0.98]">
+              Mulai Tur Singkat →
+            </button>
+            <button onclick="navigate('home', {}, true)" class="w-full min-h-[44px] text-terra-brown font-bold text-xs rounded-xl hover:bg-terra-brownLight/60 transition">
+              Langsung Masuk ke Beranda
+            </button>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderOnboardingScreen() {
+      const slide = TERANOVA_CONFIG.onboardingSlides[state.onboardingStep] || TERANOVA_CONFIG.onboardingSlides[0];
+      const isLast = state.onboardingStep >= TERANOVA_CONFIG.onboardingSlides.length - 1;
+      return `
+        <div class="min-h-full bg-terra-cream flex flex-col justify-between p-6 screen-fade">
+          <div class="flex items-center justify-between">
+            ${renderTerranovaLogo("compact")}
+            <button onclick="navigate('home', {}, true)" class="text-xs font-bold text-stone-500 hover:text-stone-800 px-3 py-2 rounded-xl">
+              Lewati
+            </button>
+          </div>
+
+          <div class="my-auto flex flex-col items-center text-center">
+            <div class="w-full h-64 rounded-[32px] bg-gradient-to-br ${slide.gradient} flex flex-col items-center justify-center p-6 shadow-xl relative overflow-hidden mb-7">
+              <div class="absolute -top-8 -right-8 w-32 h-32 bg-white/10 rounded-full"></div>
+              <div class="absolute -bottom-10 -left-10 w-36 h-36 bg-black/10 rounded-full"></div>
+              <span class="bg-white/20 backdrop-blur-md text-white text-[11px] font-bold px-3.5 py-1 rounded-full mb-4">${slide.badge}</span>
+              <div class="text-7xl drop-shadow-lg">${slide.emoji}</div>
+            </div>
+
+            <h2 class="text-2xl font-extrabold text-stone-800 leading-snug px-2">${slide.title}</h2>
+            <p class="text-sm text-stone-500 mt-3 leading-relaxed px-2">${slide.desc}</p>
+
+            <!-- Indikator Slide -->
+            <div class="flex gap-2 mt-7">
+              ${TERANOVA_CONFIG.onboardingSlides.map((_, i) => `
+                <button onclick="state.onboardingStep=${i}; renderApp();" aria-label="Slide ${i+1}"
+                  class="h-2.5 rounded-full transition-all ${i === state.onboardingStep ? 'w-8 bg-terra-green' : 'w-2.5 bg-stone-300'}"></button>
+              `).join("")}
+            </div>
+          </div>
+
+          <div class="pt-4">
+            <button onclick="${isLast ? "navigate('home', {}, true)" : "state.onboardingStep++; renderApp();"}"
+              class="w-full min-h-[50px] bg-terra-green hover:bg-terra-greenDark text-white font-bold rounded-2xl shadow-lg shadow-terra-green/25 transition active:scale-[0.98]">
+              ${isLast ? "Mulai Jelajahi Agrowisata 🌿" : "Lanjut →"}
+            </button>
+          </div>
+        </div>
+      `;
+    }
+
+    /**
+     * ============================================================================
+     * 8. LAYAR 2: BERANDA (HOME)
+     * ============================================================================
+     */
+    function renderHomeScreen() {
+      const unreadNotif = state.notifications.filter(n => !n.read).length;
+      const harvestDests = state.destinations.filter(d => d.harvestSeason);
+      const popularDests = [...state.destinations].sort((a, b) => b.popularScore - a.popularScore).slice(0, 5);
+      const nearestDests = [...state.destinations].sort((a, b) => a.distanceKm - b.distanceKm).slice(0, 4);
+
+      return `
+        <div class="screen-fade">
+          <!-- Header Hangat dengan Logo TERRANOVA -->
+          <div class="bg-gradient-to-br from-terra-greenDark via-terra-green to-emerald-700 text-white px-5 pt-5 pb-8 rounded-b-[32px] shadow-md">
+            <div class="flex items-center justify-between gap-2 pb-4 mb-4 border-b border-white/15">
+              ${renderTerranovaLogo("badge")}
+              <div class="flex items-center gap-1.5">
+                ${state.user.partnerMode ? `
+                  <button onclick="navigate('partner')" class="bg-terra-gold text-stone-900 text-[10px] font-extrabold px-2.5 py-2 rounded-xl shadow">
+                    🧑‍🌾 Mitra
+                  </button>
+                ` : ""}
+                <button onclick="navigate('notifications')" aria-label="Notifikasi" class="w-10 h-10 rounded-2xl bg-white/15 backdrop-blur flex items-center justify-center relative active:scale-95">
+                  <span class="text-base">🔔</span>
+                  ${unreadNotif > 0 ? `<span class="absolute top-2 right-2 w-2.5 h-2.5 bg-terra-gold rounded-full ring-2 ring-terra-greenDark"></span>` : ""}
+                </button>
+              </div>
+            </div>
+
+            <div class="mb-3.5">
+              <p class="text-[11px] text-emerald-100 font-medium">Wilujeng Enjing, Jawa Barat 👋</p>
+              <h2 class="text-base font-extrabold tracking-tight">Mau panen apa hari ini, ${state.user.name.split(" ")[0]}?</h2>
+            </div>
+
+            <!-- Search Bar Trigger -->
+            <div onclick="navigate('explore')" class="bg-white text-stone-500 rounded-2xl px-4 py-3.5 flex items-center gap-3 shadow-lg cursor-pointer active:scale-[0.99] transition">
+              <span class="text-lg">🔍</span>
+              <span class="text-xs font-medium flex-1 truncate">Cari kebun stroberi, teh Pangalengan, sapi...</span>
+              <span class="bg-terra-greenLight text-terra-green text-[11px] font-bold px-2.5 py-1 rounded-lg">Filter</span>
+            </div>
+          </div>
+
+          <!-- Kategori Ikon -->
+          <div class="px-5 mt-5">
+            <div class="flex items-center justify-between mb-3">
+              <h2 class="font-extrabold text-sm text-stone-800">Kategori Agrowisata</h2>
+              <button onclick="navigate('explore')" class="text-xs font-bold text-terra-green">Semua →</button>
+            </div>
+            <div class="grid grid-cols-4 gap-2.5">
+              ${TERANOVA_CONFIG.categories.slice(1).map(cat => `
+                <button onclick="state.search.category='${cat.id}'; navigate('explore');"
+                  class="bg-white border border-stone-200/70 rounded-2xl p-2.5 flex flex-col items-center justify-center gap-1.5 shadow-sm active:scale-95 transition min-h-[76px]">
+                  <span class="text-2xl">${cat.icon}</span>
+                  <span class="text-[10px] font-bold text-stone-700 text-center leading-tight">${cat.label}</span>
+                </button>
+              `).join("")}
+              <button onclick="state.search.category='semua'; state.search.viewMode='map'; navigate('explore');"
+                class="bg-terra-brownLight border border-amber-900/15 rounded-2xl p-2.5 flex flex-col items-center justify-center gap-1.5 shadow-sm active:scale-95 transition min-h-[76px]">
+                <span class="text-2xl">🗺️</span>
+                <span class="text-[10px] font-bold text-terra-brown text-center leading-tight">Peta Wisata</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Banner Promo Musim Panen -->
+          <div class="px-5 mt-6">
+            <div onclick="copyVoucherCode('PANENRAYA')" class="bg-gradient-to-r from-terra-brown via-amber-800 to-amber-700 text-white rounded-3xl p-4 shadow-md relative overflow-hidden cursor-pointer active:scale-[0.99] transition">
+              <div class="flex items-center justify-between gap-3 relative z-10">
+                <div class="flex-1">
+                  <span class="bg-terra-gold text-stone-900 text-[10px] font-extrabold px-2.5 py-0.5 rounded-full uppercase">Promo Panen Raya</span>
+                  <h3 class="font-extrabold text-base mt-1.5 leading-snug">Hemat Rp 25.000 Liburan Kebun!</h3>
+                  <p class="text-[11px] text-amber-100 mt-0.5">Tap untuk salin kode: <strong class="underline text-terra-gold">PANENRAYA</strong></p>
+                </div>
+                <div class="text-5xl">🧺</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Section: Sedang Musim Panen -->
+          <div class="mt-6">
+            <div class="px-5 flex items-center justify-between mb-3">
+              <div>
+                <h2 class="font-extrabold text-base text-stone-800 flex items-center gap-1.5">🌾 Sedang Musim Panen</h2>
+                <p class="text-[11px] text-stone-500">Waktu terbaik petik buah & hasil bumi segar</p>
+              </div>
+              <button onclick="state.search.category='semua'; navigate('explore');" class="text-xs font-bold text-terra-green py-2">Lihat Semua</button>
+            </div>
+            <div class="flex gap-3.5 overflow-x-auto no-scrollbar px-5 pb-2">
+              ${harvestDests.map(d => renderDestinationCard(d, true)).join("")}
+            </div>
+          </div>
+
+          <!-- Section: Populer Minggu Ini -->
+          <div class="mt-6">
+            <div class="px-5 flex items-center justify-between mb-3">
+              <div>
+                <h2 class="font-extrabold text-base text-stone-800">🔥 Populer di Jawa Barat</h2>
+                <p class="text-[11px] text-stone-500">Favorit keluarga Bandung, Lembang & Ciwidey</p>
+              </div>
+              <button onclick="state.search.sortBy='popular'; navigate('explore');" class="text-xs font-bold text-terra-green py-2">Semua</button>
+            </div>
+            <div class="flex gap-3.5 overflow-x-auto no-scrollbar px-5 pb-2">
+              ${popularDests.map(d => renderDestinationCard(d, true)).join("")}
+            </div>
+          </div>
+
+          <!-- Section: Terdekat Darimu -->
+          <div class="px-5 mt-6 mb-4">
+            <div class="flex items-center justify-between mb-3">
+              <div>
+                <h2 class="font-extrabold text-base text-stone-800">📍 Terdekat dari Bandung</h2>
+                <p class="text-[11px] text-stone-500">Perjalanan singkat kurang dari 1 jam</p>
+              </div>
+              <button onclick="state.search.sortBy='nearest'; navigate('explore');" class="text-xs font-bold text-terra-green py-2">Urutkan</button>
+            </div>
+            <div class="space-y-3">
+              ${nearestDests.map(d => `
+                <div onclick="openDetail('${d.id}')" class="bg-white p-3 rounded-2xl border border-stone-200/70 shadow-sm flex items-center gap-3.5 cursor-pointer active:scale-[0.99]">
+                  <div class="w-16 h-16 rounded-2xl bg-gradient-to-br ${d.gradient} flex items-center justify-center text-3xl flex-shrink-0">
+                    ${d.heroEmoji}
+                  </div>
+                  <div class="flex-1 min-w-0">
+                    <div class="flex items-center gap-1.5">
+                      <span class="text-[10px] font-bold text-terra-green bg-terra-greenLight px-2 py-0.5 rounded-md">${d.distanceKm} km</span>
+                      <span class="text-[11px] font-bold text-amber-600">★ ${d.rating}</span>
+                    </div>
+                    <h4 class="font-bold text-sm text-stone-800 truncate mt-1">${d.name}</h4>
+                    <p class="text-[11px] text-stone-500 truncate">${d.city}</p>
+                  </div>
+                  <div class="text-right flex-shrink-0">
+                    <p class="text-[10px] text-stone-400">Mulai</p>
+                    <p class="font-extrabold text-xs text-terra-green">${formatRupiah(d.tickets[0].priceAdult)}</p>
+                  </div>
+                </div>
+              `).join("")}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function copyVoucherCode(code) {
+      const temp = document.createElement("textarea");
+      temp.value = code;
+      document.body.appendChild(temp);
+      temp.select();
+      try { document.execCommand("copy"); } catch (e) {}
+      document.body.removeChild(temp);
+      showToast(`Kode voucher ${code} berhasil disalin!`, "success");
+    }
+
+    /**
+     * ============================================================================
+     * 9. LAYAR 3: JELAJAH, PENCARIAN, FILTER & PETA INTERAKTIF SVG
+     * ============================================================================
+     */
+    function getFilteredDestinations() {
+      const s = state.search;
+      let list = state.destinations.filter(d => {
+        const q = s.query.trim().toLowerCase();
+        const matchQuery = !q ||
+          d.name.toLowerCase().includes(q) ||
+          d.city.toLowerCase().includes(q) ||
+          d.category.toLowerCase().includes(q) ||
+          d.activities.some(a => a.toLowerCase().includes(q));
+
+        const matchCat = s.category === "semua" || d.category === s.category;
+        const matchPrice = d.tickets[0].priceAdult <= s.maxPrice;
+        const matchRating = d.rating >= s.minRating;
+        const matchKid = !s.kidFriendlyOnly || d.kidFriendly;
+        const matchFacility = !s.facility || d.facilities.includes(s.facility);
+
+        return matchQuery && matchCat && matchPrice && matchRating && matchKid && matchFacility;
+      });
+
+      if (s.sortBy === "nearest") list.sort((a, b) => a.distanceKm - b.distanceKm);
+      else if (s.sortBy === "cheapest") list.sort((a, b) => a.tickets[0].priceAdult - b.tickets[0].priceAdult);
+      else if (s.sortBy === "rating") list.sort((a, b) => b.rating - a.rating);
+      else list.sort((a, b) => b.popularScore - a.popularScore);
+
+      return list;
+    }
+
+    function renderExploreScreen() {
+      const results = getFilteredDestinations();
+      const s = state.search;
+      const activeFilterCount =
+        (s.maxPrice < 200000 ? 1 : 0) +
+        (s.minRating > 0 ? 1 : 0) +
+        (s.kidFriendlyOnly ? 1 : 0) +
+        (s.facility ? 1 : 0);
+
+      return `
+        <div class="screen-fade">
+          <!-- Sticky Search Header -->
+          <div class="sticky top-0 z-20 bg-terra-cream/95 backdrop-blur-md px-4 pt-4 pb-3 border-b border-stone-200/70">
+            <div class="flex items-center gap-2">
+              <div class="flex-1 bg-white border border-stone-200 rounded-2xl px-3.5 py-2.5 flex items-center gap-2 shadow-sm">
+                <span>🔍</span>
+                <input id="explore-search-input" type="text" value="${s.query}"
+                  oninput="state.search.query=this.value; updateExploreResults();"
+                  placeholder="Cari nama kebun, kota, aktivitas..."
+                  class="w-full text-xs font-medium bg-transparent focus:outline-none text-stone-800" />
+                ${s.query ? `<button onclick="state.search.query=''; renderApp();" class="text-stone-400 text-xs font-bold px-1">✕</button>` : ""}
+              </div>
+              <button onclick="openFilterModal()" class="min-h-[44px] px-3.5 bg-white border border-stone-200 rounded-2xl flex items-center gap-1.5 text-xs font-bold text-stone-700 shadow-sm relative">
+                <span>🎛️</span>
+                <span>Filter</span>
+                ${activeFilterCount > 0 ? `<span class="w-5 h-5 rounded-full bg-terra-green text-white text-[10px] flex items-center justify-center">${activeFilterCount}</span>` : ""}
+              </button>
+            </div>
+
+            <!-- Horizontal Category Pills -->
+            <div class="flex gap-2 overflow-x-auto no-scrollbar mt-3 pb-1">
+              ${TERANOVA_CONFIG.categories.map(cat => `
+                <button onclick="state.search.category='${cat.id}'; renderApp();"
+                  class="px-3.5 py-2 rounded-full text-xs font-bold whitespace-nowrap transition min-h-[36px] flex items-center gap-1.5 ${
+                    s.category === cat.id
+                      ? "bg-terra-green text-white shadow-sm"
+                      : "bg-white text-stone-600 border border-stone-200"
+                  }">
+                  <span>${cat.icon}</span>
+                  <span>${cat.label}</span>
+                </button>
+              `).join("")}
+            </div>
+
+            <!-- Sort & Map Toggle Bar -->
+            <div class="flex items-center justify-between mt-3 gap-2">
+              <div class="flex items-center gap-1.5 flex-1">
+                <span class="text-[11px] text-stone-500">Urut:</span>
+                <select onchange="state.search.sortBy=this.value; renderApp();"
+                  class="bg-white border border-stone-200 rounded-xl px-2.5 py-1.5 text-xs font-bold text-stone-700 focus:outline-none">
+                  <option value="popular" ${s.sortBy === "popular" ? "selected" : ""}>Terpopuler</option>
+                  <option value="nearest" ${s.sortBy === "nearest" ? "selected" : ""}>Terdekat</option>
+                  <option value="cheapest" ${s.sortBy === "cheapest" ? "selected" : ""}>Termurah</option>
+                  <option value="rating" ${s.sortBy === "rating" ? "selected" : ""}>Rating Tertinggi</option>
+                </select>
+              </div>
+              <div class="bg-stone-200/80 p-1 rounded-xl flex text-xs font-bold">
+                <button onclick="state.search.viewMode='list'; renderApp();"
+                  class="px-3 py-1 rounded-lg transition ${s.viewMode === 'list' ? 'bg-white text-terra-green shadow-sm' : 'text-stone-600'}">
+                  ☰ Daftar
+                </button>
+                <button onclick="state.search.viewMode='map'; renderApp();"
+                  class="px-3 py-1 rounded-lg transition ${s.viewMode === 'map' ? 'bg-white text-terra-green shadow-sm' : 'text-stone-600'}">
+                  🗺️ Peta
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Hasil Konten -->
+          <div id="explore-results-container" class="p-4">
+            ${renderExploreBody(results)}
+          </div>
+        </div>
+      `;
+    }
+
+    function updateExploreResults() {
+      const container = document.getElementById("explore-results-container");
+      if (container) {
+        container.innerHTML = renderExploreBody(getFilteredDestinations());
+      }
+    }
+
+    function renderExploreBody(results) {
+      if (results.length === 0) {
+        return `
+          <div class="bg-white rounded-3xl p-8 text-center border border-stone-200/70 mt-4">
+            <div class="text-5xl mb-3">🌾🔍</div>
+            <h3 class="font-extrabold text-base text-stone-800">Destinasi Tidak Ditemukan</h3>
+            <p class="text-xs text-stone-500 mt-1.5 leading-relaxed">
+              Coba ubah kata kunci pencarian atau atur ulang filter harga dan kategori untuk melihat pilihan agrowisata lainnya.
+            </p>
+            <button onclick="resetExploreFilters()" class="mt-4 min-h-[44px] px-5 bg-terra-green text-white text-xs font-bold rounded-2xl">
+              Reset Semua Filter
+            </button>
+          </div>
+        `;
+      }
+
+      if (state.search.viewMode === "map") {
+        const activePinDest = results.find(d => d.id === state.selectedDestId) || results[0];
+        return `
+          <div class="space-y-3">
+            <p class="text-xs text-stone-500 font-medium">Menampilkan <strong>${results.length}</strong> titik agrowisata di Jawa Barat</p>
+            <!-- Peta Ilustratif SVG Jawa Barat -->
+            <div class="relative w-full h-[360px] rounded-3xl overflow-hidden border border-emerald-200 shadow-inner bg-[#E6F2E8]">
+              <svg viewBox="0 0 100 100" class="w-full h-full preserve-3d">
+                <!-- Kontur Wilayah & Pegunungan -->
+                <path d="M0,15 Q30,5 60,18 T100,12 L100,100 L0,100 Z" fill="#D5EAD9"/>
+                <path d="M0,45 Q40,35 70,50 T100,42 L100,100 L0,100 Z" fill="#C4E1CA"/>
+                <!-- Sungai Citarum Ilustratif -->
+                <path d="M45,75 Q35,55 48,40 T20,10" fill="none" stroke="#93C5FD" stroke-width="1.6" stroke-linecap="round"/>
+                <!-- Jalan Utama -->
+                <path d="M15,30 L52,36 L80,68" fill="none" stroke="#FDE68A" stroke-width="1.4" stroke-dasharray="2,1"/>
+                <!-- Label Wilayah -->
+                <text x="14" y="26" font-size="3.4" fill="#3F6212" font-weight="bold">CIANJUR</text>
+                <text x="45" y="17" font-size="3.4" fill="#3F6212" font-weight="bold">LEMBANG</text>
+                <text x="51" y="42" font-size="3.6" fill="#1E4D2B" font-weight="bold">BANDUNG</text>
+                <text x="20" y="61" font-size="3.4" fill="#3F6212" font-weight="bold">CIWIDEY</text>
+                <text x="36" y="82" font-size="3.4" fill="#3F6212" font-weight="bold">PANGALENGAN</text>
+                <text x="72" y="62" font-size="3.4" fill="#3F6212" font-weight="bold">GARUT</text>
+              </svg>
+
+              <!-- Pin Destinasi -->
+              ${results.map(d => {
+                const isSelected = d.id === activePinDest.id;
+                return `
+                  <button onclick="state.selectedDestId='${d.id}'; renderApp();"
+                    style="left: ${d.coords.x}%; top: ${d.coords.y}%;"
+                    class="absolute -translate-x-1/2 -translate-y-1/2 transition-transform ${isSelected ? 'scale-110 z-20' : 'z-10 hover:scale-105'}">
+                    <div class="px-2.5 py-1 rounded-full shadow-md flex items-center gap-1 text-[10px] font-extrabold border ${
+                      isSelected
+                        ? 'bg-terra-green text-white border-white ring-4 ring-terra-green/30'
+                        : 'bg-white text-stone-800 border-stone-200'
+                    }">
+                      <span>${d.heroEmoji}</span>
+                      <span>${(d.tickets[0].priceAdult / 1000)}k</span>
+                    </div>
+                  </button>
+                `;
+              }).join("")}
+            </div>
+
+            <!-- Preview Card Destinasi Terpilih di Peta -->
+            <div onclick="openDetail('${activePinDest.id}')" class="bg-white p-3.5 rounded-3xl border border-stone-200 shadow-md flex items-center gap-3.5 cursor-pointer">
+              <div class="w-16 h-16 rounded-2xl bg-gradient-to-br ${activePinDest.gradient} flex items-center justify-center text-3xl flex-shrink-0">
+                ${activePinDest.heroEmoji}
+              </div>
+              <div class="flex-1 min-w-0">
+                <div class="flex items-center gap-1.5 text-[11px]">
+                  <span class="font-bold text-amber-600">★ ${activePinDest.rating}</span>
+                  <span class="text-stone-400">•</span>
+                  <span class="text-stone-500">${activePinDest.distanceKm} km</span>
+                </div>
+                <h4 class="font-extrabold text-sm text-stone-800 truncate">${activePinDest.name}</h4>
+                <p class="text-[11px] text-stone-500 truncate">${activePinDest.city}</p>
+                <p class="font-extrabold text-xs text-terra-green mt-1">Mulai ${formatRupiah(activePinDest.tickets[0].priceAdult)}</p>
+              </div>
+              <span class="bg-terra-green text-white text-xs font-bold px-3 py-2.5 rounded-xl">Detail</span>
+            </div>
+          </div>
+        `;
+      }
+
+      return `
+        <div class="space-y-4">
+          <div class="flex items-center justify-between">
+            <p class="text-xs text-stone-500">Ditemukan <strong>${results.length}</strong> destinasi agrowisata</p>
+            ${state.search.category !== "semua" || state.search.query ? `<button onclick="resetExploreFilters()" class="text-xs font-bold text-terra-brown">Reset</button>` : ""}
+          </div>
+          ${results.map(d => renderDestinationCard(d, false)).join("")}
+        </div>
+      `;
+    }
+
+    function resetExploreFilters() {
+      state.search = {
+        query: "",
+        category: "semua",
+        maxPrice: 200000,
+        minRating: 0,
+        kidFriendlyOnly: false,
+        facility: "",
+        sortBy: "popular",
+        viewMode: state.search.viewMode
+      };
+      renderApp();
+    }
+
+    function openFilterModal() {
+      const s = state.search;
+      openModal(`
+        <div class="space-y-4">
+          <div class="flex items-center justify-between">
+            <h3 class="font-extrabold text-base text-stone-800">Filter Pencarian</h3>
+            <button onclick="resetExploreFilters(); closeModal();" class="text-xs font-bold text-rose-600">Reset</button>
+          </div>
+
+          <div>
+            <div class="flex justify-between text-xs font-bold mb-1.5">
+              <span>Maksimal Harga Tiket Dewasa</span>
+              <span class="text-terra-green" id="price-val-label">${formatRupiah(s.maxPrice)}</span>
+            </div>
+            <input type="range" min="45000" max="200000" step="5000" value="${s.maxPrice}"
+              oninput="document.getElementById('price-val-label').innerText = formatRupiah(this.value); state.search.maxPrice = Number(this.value);"
+              class="w-full accent-terra-green" />
+            <div class="flex justify-between text-[10px] text-stone-400">
+              <span>Rp 45.000</span><span>Rp 200.000</span>
+            </div>
+          </div>
+
+          <div>
+            <p class="text-xs font-bold mb-2">Rating Minimal</p>
+            <div class="grid grid-cols-3 gap-2">
+              ${[0, 4.7, 4.8].map(r => `
+                <button onclick="state.search.minRating=${r}; closeModal(); renderApp();"
+                  class="py-2.5 rounded-xl text-xs font-bold border ${s.minRating === r ? 'bg-terra-green text-white border-terra-green' : 'bg-stone-50 text-stone-700 border-stone-200'}">
+                  ${r === 0 ? "Semua Rating" : `★ ${r}+`}
+                </button>
+              `).join("")}
+            </div>
+          </div>
+
+          <div class="flex items-center justify-between bg-stone-50 p-3 rounded-2xl border border-stone-200">
+            <div>
+              <p class="text-xs font-bold text-stone-800">👶 Ramah Anak & Keluarga</p>
+              <p class="text-[11px] text-stone-500">Aktivitas aman untuk usia 3–12 tahun</p>
+            </div>
+            <input type="checkbox" ${s.kidFriendlyOnly ? "checked" : ""}
+              onchange="state.search.kidFriendlyOnly = this.checked;"
+              class="w-5 h-5 accent-terra-green rounded" />
+          </div>
+
+          <div>
+            <p class="text-xs font-bold mb-2">Fasilitas Wajib</p>
+            <div class="flex flex-wrap gap-2">
+              ${["", "Parkir Luas", "Mushola", "Kafe Kebun", "Area Bermain Anak"].map(fac => `
+                <button onclick="state.search.facility='${fac}'; closeModal(); renderApp();"
+                  class="px-3 py-2 rounded-xl text-xs font-semibold border ${s.facility === fac ? 'bg-terra-brown text-white border-terra-brown' : 'bg-white text-stone-600 border-stone-200'}">
+                  ${fac || "Semua Fasilitas"}
+                </button>
+              `).join("")}
+            </div>
+          </div>
+
+          <button onclick="closeModal(); renderApp();" class="w-full min-h-[48px] bg-terra-green text-white font-bold rounded-2xl text-sm shadow-md">
+            Terapkan Filter
+          </button>
+        </div>
+      `);
+    }
+
+    /**
+     * ============================================================================
+     * 10. LAYAR 4: DETAIL DESTINASI
+     * ============================================================================
+     */
+    function renderDetailScreen() {
+      const dest = getDestinationById(state.selectedDestId);
+      const isFav = state.favorites.includes(dest.id);
+      const currentSlide = dest.gallery[state.galleryIndex] || dest.gallery[0];
+      const allMonths = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
+
+      return `
+        <div class="screen-fade pb-20">
+          <!-- Galeri Carousel -->
+          <div class="relative h-64 bg-gradient-to-br ${currentSlide.bg} text-white p-4 flex flex-col justify-between transition-all">
+            <div class="flex items-center justify-between z-10">
+              <button onclick="navigate('explore')" aria-label="Kembali" class="w-11 h-11 rounded-2xl bg-black/30 backdrop-blur-md flex items-center justify-center text-white font-bold">
+                ←
+              </button>
+              <div class="flex gap-2">
+                <button onclick="shareDestination('${dest.name}')" aria-label="Bagikan" class="w-11 h-11 rounded-2xl bg-black/30 backdrop-blur-md flex items-center justify-center text-base">
+                  📤
+                </button>
+                <button onclick="toggleFavorite('${dest.id}', event)" aria-label="Favorit" class="w-11 h-11 rounded-2xl bg-black/30 backdrop-blur-md flex items-center justify-center text-base">
+                  ${isFav ? "❤️" : "🤍"}
+                </button>
+              </div>
+            </div>
+
+            <!-- Konten Slide -->
+            <div class="flex flex-col items-center text-center my-auto">
+              <div class="text-7xl drop-shadow-lg mb-1">${currentSlide.emoji}</div>
+              <span class="text-xs font-semibold bg-black/30 backdrop-blur-sm px-3 py-1 rounded-full">${currentSlide.label}</span>
+            </div>
+
+            <!-- Carousel Switcher -->
+            <div class="flex justify-center gap-2 z-10">
+              ${dest.gallery.map((g, idx) => `
+                <button onclick="state.galleryIndex=${idx}; renderApp();"
+                  class="px-2.5 py-1 rounded-full text-[10px] font-bold transition ${idx === state.galleryIndex ? 'bg-white text-stone-900' : 'bg-black/30 text-white/80'}">
+                  ${idx + 1}. ${g.emoji}
+                </button>
+              `).join("")}
+            </div>
+          </div>
+
+          <!-- Konten Detail -->
+          <div class="bg-terra-cream -mt-4 rounded-t-[28px] relative z-10 p-5 space-y-5">
+            <div>
+              <div class="flex flex-wrap items-center gap-2 mb-2">
+                <span class="bg-terra-greenLight text-terra-green text-[11px] font-extrabold px-2.5 py-1 rounded-full">✓ Mitra Terverifikasi</span>
+                ${dest.harvestSeason ? `<span class="bg-terra-goldLight text-amber-800 border border-amber-300 text-[11px] font-extrabold px-2.5 py-1 rounded-full">🌾 Sedang Musim Panen</span>` : ""}
+                <span class="bg-terra-brownLight text-terra-brown text-[11px] font-bold px-2.5 py-1 rounded-full">${dest.category}</span>
+              </div>
+              <h1 class="text-xl font-extrabold text-stone-800 leading-snug">${dest.name}</h1>
+              <div class="flex items-center gap-2 text-xs text-stone-500 mt-1.5">
+                <span class="font-bold text-amber-600">★ ${dest.rating} (${dest.reviewCount} ulasan)</span>
+                <span>•</span>
+                <span>📍 ${dest.city} (${dest.distanceKm} km)</span>
+              </div>
+            </div>
+
+            <!-- Info Jam Buka & Lokasi -->
+            <div class="bg-white rounded-2xl p-3.5 border border-stone-200/70 space-y-2.5 text-xs">
+              <div class="flex items-center gap-2.5">
+                <span class="text-base">🕒</span>
+                <div>
+                  <p class="text-[11px] text-stone-400">Jam Operasional</p>
+                  <p class="font-bold text-stone-800">${dest.openHours}</p>
+                </div>
+              </div>
+              <div class="flex items-center justify-between pt-2 border-t border-stone-100">
+                <div class="flex items-center gap-2.5">
+                  <span class="text-base">🧭</span>
+                  <div>
+                    <p class="text-[11px] text-stone-400">Koordinat Lokasi</p>
+                    <p class="font-semibold text-stone-700">${dest.coords.lat}</p>
+                  </div>
+                </div>
+                <button onclick="showToast('Membuka petunjuk arah ke ${dest.name}...', 'info')" class="text-terra-green font-bold text-xs bg-terra-greenLight px-3 py-1.5 rounded-xl">
+                  Peta Arah
+                </button>
+              </div>
+            </div>
+
+            <!-- Deskripsi -->
+            <div>
+              <h2 class="font-extrabold text-sm text-stone-800 mb-1.5">Tentang Destinasi</h2>
+              <p class="text-xs text-stone-600 leading-relaxed">${dest.description}</p>
+            </div>
+
+            <!-- Aktivitas & Fasilitas -->
+            <div>
+              <h2 class="font-extrabold text-sm text-stone-800 mb-2">Aktivitas Seru & Fasilitas</h2>
+              <div class="flex flex-wrap gap-1.5 mb-3">
+                ${dest.activities.map(act => `
+                  <span class="bg-emerald-50 text-terra-green border border-emerald-200 text-[11px] font-bold px-3 py-1 rounded-full">🌱 ${act}</span>
+                `).join("")}
+              </div>
+              <div class="grid grid-cols-2 gap-2">
+                ${dest.facilities.map(fac => `
+                  <div class="bg-white px-3 py-2 rounded-xl border border-stone-200/60 text-xs text-stone-700 font-medium flex items-center gap-2">
+                    <span class="text-terra-green font-bold">✓</span> ${fac}
+                  </div>
+                `).join("")}
+              </div>
+            </div>
+
+            <!-- Kalender Musim Panen -->
+            <div class="bg-white rounded-2xl p-4 border border-stone-200/70">
+              <div class="flex items-center justify-between mb-2.5">
+                <h2 class="font-extrabold text-sm text-stone-800">📅 Kalender Musim Panen</h2>
+                <span class="text-[10px] font-bold text-terra-green bg-terra-greenLight px-2 py-0.5 rounded-md">Puncak Panen</span>
+              </div>
+              <div class="grid grid-cols-6 gap-1.5">
+                ${allMonths.map(m => {
+                  const isHarvest = dest.harvestCalendar.includes(m);
+                  return `
+                    <div class="py-1.5 rounded-lg text-center text-[11px] font-bold ${
+                      isHarvest ? "bg-terra-gold text-stone-900" : "bg-stone-100 text-stone-400"
+                    }">${m}</div>
+                  `;
+                }).join("")}
+              </div>
+            </div>
+
+            <!-- Daftar Pilihan Tiket & Aktivitas -->
+            <div id="ticket-list-section">
+              <h2 class="font-extrabold text-sm text-stone-800 mb-2.5">🎟️ Pilihan Paket & Tiket</h2>
+              <div class="space-y-3">
+                ${dest.tickets.map(t => `
+                  <div class="bg-white rounded-2xl p-4 border border-stone-200 shadow-sm">
+                    <div class="flex justify-between items-start gap-2">
+                      <h3 class="font-extrabold text-sm text-stone-800">${t.name}</h3>
+                      <span class="text-[10px] font-bold bg-stone-100 text-stone-600 px-2 py-0.5 rounded-md whitespace-nowrap">Kuota ${t.defaultQuota}/sesi</span>
+                    </div>
+                    <p class="text-xs text-stone-500 mt-1 leading-relaxed">${t.desc}</p>
+                    <div class="flex flex-wrap gap-1.5 mt-2.5">
+                      ${t.sessions.map(ses => `<span class="text-[10px] bg-terra-cream border border-stone-200 px-2 py-0.5 rounded-md text-stone-600">⏰ ${ses}</span>`).join("")}
+                    </div>
+                    <div class="flex items-center justify-between mt-3 pt-3 border-t border-stone-100">
+                      <div>
+                        <p class="text-[10px] text-stone-400">Dewasa (Anak 60% • Balita Gratis)</p>
+                        <p class="font-extrabold text-base text-terra-green">${formatRupiah(t.priceAdult)}</p>
+                      </div>
+                      <button onclick="startBooking('${dest.id}', '${t.id}')" class="min-h-[44px] px-4 bg-terra-green hover:bg-terra-greenDark text-white text-xs font-bold rounded-xl shadow-sm active:scale-95 transition">
+                        Pilih Paket
+                      </button>
+                    </div>
+                  </div>
+                `).join("")}
+              </div>
+            </div>
+
+            <!-- Kebijakan Pembatalan -->
+            <div class="bg-amber-50/80 border border-amber-200 rounded-2xl p-3.5">
+              <h3 class="font-extrabold text-xs text-amber-900 flex items-center gap-1.5">🛡️ Kebijakan Pembatalan (${dest.cancellationPolicy.type})</h3>
+              <p class="text-[11px] text-amber-800/90 mt-1 leading-relaxed">${dest.cancellationPolicy.summary}</p>
+            </div>
+
+            <!-- Ulasan Pengunjung -->
+            <div>
+              <div class="flex items-center justify-between mb-2.5">
+                <h2 class="font-extrabold text-sm text-stone-800">💬 Ulasan Wisatawan (${dest.reviewCount})</h2>
+                <span class="text-xs font-extrabold text-amber-600">★ ${dest.rating} / 5.0</span>
+              </div>
+              <div class="space-y-2.5">
+                ${dest.reviews.map(rev => `
+                  <div class="bg-white p-3.5 rounded-2xl border border-stone-200/70">
+                    <div class="flex items-center justify-between">
+                      <div class="flex items-center gap-2">
+                        <div class="w-7 h-7 rounded-full bg-terra-greenLight text-terra-green font-extrabold text-xs flex items-center justify-center">
+                          ${rev.user.charAt(0)}
+                        </div>
+                        <div>
+                          <p class="text-xs font-bold text-stone-800">${rev.user}</p>
+                          <p class="text-[10px] text-stone-400">${rev.date}</p>
+                        </div>
+                      </div>
+                      <span class="text-xs font-bold text-amber-500">${"★".repeat(rev.rating)}</span>
+                    </div>
+                    <p class="text-xs text-stone-600 mt-2 leading-relaxed">${rev.text}</p>
+                    ${rev.photoEmoji ? `<div class="mt-2 inline-block bg-stone-100 px-2.5 py-1 rounded-lg text-xs">${rev.photoEmoji} Foto Pengunjung</div>` : ""}
+                  </div>
+                `).join("")}
+              </div>
+            </div>
+          </div>
+
+          <!-- Sticky Bottom CTA -->
+          <div class="fixed sm:absolute bottom-0 left-0 right-0 bg-white border-t border-stone-200 px-5 py-3 z-30 flex items-center justify-between gap-3 shadow-lg">
+            <div>
+              <p class="text-[10px] text-stone-400">Harga mulai</p>
+              <p class="font-extrabold text-base text-terra-green">${formatRupiah(dest.tickets[0].priceAdult)}</p>
+            </div>
+            <button onclick="startBooking('${dest.id}', '${dest.tickets[0].id}')"
+              class="min-h-[48px] px-6 bg-terra-green hover:bg-terra-greenDark text-white font-bold text-sm rounded-2xl shadow-md shadow-terra-green/20 active:scale-95 transition">
+              Pesan Sekarang
+            </button>
+          </div>
+        </div>
+      `;
+    }
+
+    function shareDestination(name) {
+      copyVoucherCode(`https://teranova.id/wisata/${name.toLowerCase().replace(/\s+/g, "-")}`);
+      showToast(`Tautan "${name}" disalin ke clipboard!`, "info");
+    }
+
+    /**
+     * ============================================================================
+     * 11. LAYAR 5: ALUR BOOKING (MAKS. 4 LANGKAH DENGAN STEPPER)
+     * ============================================================================
+     */
+    function startBooking(destId, ticketId) {
+      const dest = getDestinationById(destId);
+      const ticket = getTicketById(dest, ticketId);
+      const defaultDate = getTomorrowDateStr(1);
+      // Pilih sesi pertama yang masih tersedia kuotanya
+      const availableSession = ticket.sessions.find(s => getRemainingQuota(ticket, defaultDate, s) > 0) || ticket.sessions[0];
+
+      state.bookingDraft = {
+        step: 1,
+        destId,
+        ticketId: ticket.id,
+        date: defaultDate,
+        session: availableSession,
+        adults: 2,
+        children: 0,
+        toddlers: 0,
+        contactName: state.user.name,
+        contactEmail: state.user.email,
+        contactPhone: state.user.phone,
+        notes: "",
+        voucherCode: "",
+        appliedVoucher: null,
+        paymentMethod: "QRIS"
+      };
+      navigate("booking");
+    }
+
+    function renderBookingScreen() {
+      const draft = state.bookingDraft;
+      const pricing = calculateDraftPricing(draft);
+      const steps = ["Jadwal & Tiket", "Data Pemesan", "Ringkasan", "Bayar"];
+
+      return `
+        <div class="screen-fade pb-28">
+          <!-- Top App Bar & Stepper -->
+          <div class="sticky top-0 z-20 bg-white border-b border-stone-200 px-4 pt-4 pb-3">
+            <div class="flex items-center gap-3 mb-3">
+              <button onclick="handleBookingBack()" class="w-10 h-10 rounded-xl bg-stone-100 flex items-center justify-center font-bold text-stone-700">←</button>
+              <div class="flex-1 min-w-0">
+                <h1 class="font-extrabold text-sm text-stone-800 truncate">Pemesanan Tiket</h1>
+                <p class="text-[11px] text-stone-500 truncate">${pricing.dest.name}</p>
+              </div>
+            </div>
+
+            <!-- 4-Step Stepper -->
+            <div class="grid grid-cols-4 gap-1.5">
+              ${steps.map((label, i) => {
+                const stepNum = i + 1;
+                const active = stepNum === draft.step;
+                const done = stepNum < draft.step;
+                return `
+                  <div class="flex flex-col items-center">
+                    <div class="w-full h-1.5 rounded-full mb-1 ${done || active ? 'bg-terra-green' : 'bg-stone-200'}"></div>
+                    <span class="text-[10px] font-bold ${active ? 'text-terra-green' : done ? 'text-stone-700' : 'text-stone-400'}">${stepNum}. ${label}</span>
+                  </div>
+                `;
+              }).join("")}
+            </div>
+          </div>
+
+          <!-- Konten Per Langkah -->
+          <div class="p-4 space-y-4">
+            ${draft.step === 1 ? renderBookingStep1(pricing) : ""}
+            ${draft.step === 2 ? renderBookingStep2() : ""}
+            ${draft.step === 3 ? renderBookingStep3(pricing) : ""}
+          </div>
+
+          <!-- Sticky Bottom Bar -->
+          <div class="fixed sm:absolute bottom-0 left-0 right-0 bg-white border-t border-stone-200 px-5 py-3 z-30 flex items-center justify-between gap-3 shadow-lg">
+            <div>
+              <p class="text-[10px] text-stone-400">Total Pembayaran</p>
+              <p class="font-extrabold text-base text-terra-green">${formatRupiah(pricing.total)}</p>
+            </div>
+            <button onclick="handleBookingNext()"
+              class="min-h-[48px] px-6 bg-terra-green hover:bg-terra-greenDark text-white font-bold text-xs rounded-2xl shadow-md active:scale-95 transition">
+              ${draft.step === 3 ? "Lanjut Pembayaran →" : "Lanjutkan →"}
+            </button>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderBookingStep1(pricing) {
+      const draft = state.bookingDraft;
+      const dest = pricing.dest;
+      const ticket = pricing.ticket;
+      const minDate = getTomorrowDateStr(1);
+
+      // Generate 7 hari pilihan cepat mulai besok (H+1)
+      const quickDates = Array.from({ length: 7 }, (_, i) => getTomorrowDateStr(i + 1));
+
+      return `
+        <!-- Pilih Paket Tiket -->
+        <div class="bg-white rounded-2xl p-4 border border-stone-200/80 space-y-2.5">
+          <h2 class="font-extrabold text-xs uppercase tracking-wider text-stone-400">1. Paket Tiket</h2>
+          ${dest.tickets.map(t => `
+            <label onclick="selectBookingTicket('${t.id}')"
+              class="block p-3 rounded-xl border cursor-pointer transition ${t.id === draft.ticketId ? 'border-terra-green bg-terra-greenLight/40' : 'border-stone-200'}">
+              <div class="flex justify-between items-center">
+                <span class="font-bold text-xs text-stone-800">${t.name}</span>
+                <span class="font-extrabold text-xs text-terra-green">${formatRupiah(t.priceAdult)}</span>
+              </div>
+              <p class="text-[11px] text-stone-500 mt-0.5">${t.desc}</p>
+            </label>
+          `).join("")}
+        </div>
+
+        <!-- Kalender Ketersediaan (Min H+1) -->
+        <div class="bg-white rounded-2xl p-4 border border-stone-200/80 space-y-3">
+          <div class="flex items-center justify-between">
+            <h2 class="font-extrabold text-xs uppercase tracking-wider text-stone-400">2. Tanggal Kunjungan (Min. H+1)</h2>
+            <input type="date" min="${minDate}" value="${draft.date}"
+              onchange="if(this.value < '${minDate}'){ showToast('Tanggal minimal H+1 dari hari ini','error'); this.value='${minDate}'; } state.bookingDraft.date=this.value; renderApp();"
+              class="text-xs font-bold text-terra-green bg-terra-greenLight px-2.5 py-1 rounded-lg border border-emerald-200" />
+          </div>
+          <div class="flex gap-2 overflow-x-auto no-scrollbar pb-1">
+            ${quickDates.map(dStr => {
+              const parts = formatDateIndo(dStr).split(", ");
+              const selected = draft.date === dStr;
+              return `
+                <button onclick="state.bookingDraft.date='${dStr}'; renderApp();"
+                  class="min-w-[74px] py-2.5 px-2 rounded-xl border text-center transition ${
+                    selected ? 'bg-terra-green text-white border-terra-green shadow-sm' : 'bg-stone-50 text-stone-700 border-stone-200'
+                  }">
+                  <p class="text-[10px] opacity-80">${parts[0]}</p>
+                  <p class="text-xs font-extrabold mt-0.5">${parts[1].slice(0, 6)}</p>
+                </button>
+              `;
+            }).join("")}
+          </div>
+        </div>
+
+        <!-- Sesi Kunjungan & Sisa Kuota -->
+        <div class="bg-white rounded-2xl p-4 border border-stone-200/80 space-y-2.5">
+          <h2 class="font-extrabold text-xs uppercase tracking-wider text-stone-400">3. Pilih Sesi & Cek Kuota</h2>
+          <div class="grid grid-cols-1 gap-2">
+            ${ticket.sessions.map(ses => {
+              const rem = getRemainingQuota(ticket, draft.date, ses);
+              const soldOut = rem <= 0;
+              const selected = draft.session === ses && !soldOut;
+              return `
+                <button ${soldOut ? "disabled" : ""} onclick="state.bookingDraft.session='${ses}'; renderApp();"
+                  class="w-full min-h-[46px] px-3.5 py-2.5 rounded-xl border flex items-center justify-between text-left transition ${
+                    soldOut
+                      ? 'bg-stone-100 border-stone-200 opacity-60 cursor-not-allowed'
+                      : selected
+                        ? 'bg-terra-greenLight border-terra-green ring-1 ring-terra-green'
+                        : 'bg-white border-stone-200 hover:border-stone-300'
+                  }">
+                  <span class="text-xs font-bold ${soldOut ? 'line-through text-stone-400' : 'text-stone-800'}">⏰ ${ses} WIB</span>
+                  ${soldOut
+                    ? `<span class="text-[10px] font-extrabold bg-rose-100 text-rose-700 px-2.5 py-0.5 rounded-full">Kuota Habis</span>`
+                    : `<span class="text-[11px] font-bold text-terra-green">Tersisa ${rem} kuota</span>`
+                  }
+                </button>
+              `;
+            }).join("")}
+          </div>
+        </div>
+
+        <!-- Jumlah Peserta -->
+        <div class="bg-white rounded-2xl p-4 border border-stone-200/80 space-y-3">
+          <h2 class="font-extrabold text-xs uppercase tracking-wider text-stone-400">4. Jumlah Peserta</h2>
+
+          ${renderPaxCounter("Dewasa (13+ th)", formatRupiah(pricing.adultUnit), "adults", draft.adults, 1)}
+          ${renderPaxCounter("Anak (3–12 th) • Diskon 40%", formatRupiah(pricing.childUnit), "children", draft.children, 0)}
+          ${renderPaxCounter("Balita (<3 th)", "Gratis", "toddlers", draft.toddlers, 0)}
+        </div>
+      `;
+    }
+
+    function renderPaxCounter(label, sublabel, field, value, minVal) {
+      return `
+        <div class="flex items-center justify-between py-1">
+          <div>
+            <p class="text-xs font-bold text-stone-800">${label}</p>
+            <p class="text-[11px] font-semibold text-terra-green">${sublabel}</p>
+          </div>
+          <div class="flex items-center gap-3">
+            <button onclick="updatePax('${field}', -1, ${minVal})" aria-label="Kurangi"
+              class="w-10 h-10 rounded-xl border border-stone-300 font-extrabold text-base flex items-center justify-center active:bg-stone-100">−</button>
+            <span class="w-5 text-center font-extrabold text-sm">${value}</span>
+            <button onclick="updatePax('${field}', 1, ${minVal})" aria-label="Tambah"
+              class="w-10 h-10 rounded-xl bg-terra-green text-white font-extrabold text-base flex items-center justify-center active:bg-terra-greenDark">+</button>
+          </div>
+        </div>
+      `;
+    }
+
+    function selectBookingTicket(ticketId) {
+      const dest = getDestinationById(state.bookingDraft.destId);
+      const ticket = getTicketById(dest, ticketId);
+      state.bookingDraft.ticketId = ticketId;
+      state.bookingDraft.session = ticket.sessions[0];
+      renderApp();
+    }
+
+    function updatePax(field, delta, minVal) {
+      const draft = state.bookingDraft;
+      const dest = getDestinationById(draft.destId);
+      const ticket = getTicketById(dest, draft.ticketId);
+      const rem = getRemainingQuota(ticket, draft.date, draft.session);
+
+      const nextVal = Math.max(minVal, draft[field] + delta);
+      const nextPaidPax = (field === "adults" ? nextVal : draft.adults) + (field === "children" ? nextVal : draft.children);
+
+      if (delta > 0 && field !== "toddlers" && nextPaidPax > rem) {
+        showToast(`Maksimal sisa kuota sesi ini adalah ${rem} peserta berbayar`, "error");
+        return;
+      }
+      draft[field] = nextVal;
+      renderApp();
+    }
+
+    function renderBookingStep2() {
+      const d = state.bookingDraft;
+      return `
+        <div class="bg-white rounded-2xl p-4 border border-stone-200/80 space-y-3.5">
+          <div class="flex items-center justify-between">
+            <h2 class="font-extrabold text-sm text-stone-800">Data Pemesan & Kontak E-Tiket</h2>
+            <button onclick="state.bookingDraft.contactName=state.user.name; state.bookingDraft.contactEmail=state.user.email; state.bookingDraft.contactPhone=state.user.phone; renderApp();"
+              class="text-[11px] font-bold text-terra-green bg-terra-greenLight px-2.5 py-1 rounded-lg">Isi Profil Saya</button>
+          </div>
+
+          <div>
+            <label class="block text-xs font-bold text-stone-700 mb-1">Nama Lengkap Pemesan *</label>
+            <input id="input-contact-name" type="text" value="${d.contactName}"
+              oninput="state.bookingDraft.contactName=this.value; validateContactInline();"
+              placeholder="Contoh: Alya Rahmawati"
+              class="w-full min-h-[44px] px-3.5 rounded-xl border border-stone-300 text-xs font-medium focus:outline-none focus:border-terra-green" />
+            <p id="err-contact-name" class="text-[11px] text-rose-600 mt-1 hidden"></p>
+          </div>
+
+          <div>
+            <label class="block text-xs font-bold text-stone-700 mb-1">Nomor WhatsApp / HP Indonesia *</label>
+            <input id="input-contact-phone" type="tel" value="${d.contactPhone}"
+              oninput="state.bookingDraft.contactPhone=this.value; validateContactInline();"
+              placeholder="081234567890"
+              class="w-full min-h-[44px] px-3.5 rounded-xl border border-stone-300 text-xs font-medium focus:outline-none focus:border-terra-green" />
+            <p id="err-contact-phone" class="text-[11px] text-rose-600 mt-1 hidden"></p>
+          </div>
+
+          <div>
+            <label class="block text-xs font-bold text-stone-700 mb-1">Alamat Email (Pengiriman E-Tiket) *</label>
+            <input id="input-contact-email" type="email" value="${d.contactEmail}"
+              oninput="state.bookingDraft.contactEmail=this.value; validateContactInline();"
+              placeholder="nama@email.com"
+              class="w-full min-h-[44px] px-3.5 rounded-xl border border-stone-300 text-xs font-medium focus:outline-none focus:border-terra-green" />
+            <p id="err-contact-email" class="text-[11px] text-rose-600 mt-1 hidden"></p>
+          </div>
+
+          <div>
+            <label class="block text-xs font-bold text-stone-700 mb-1">Catatan Khusus untuk Mitra (Opsional)</label>
+            <textarea rows="2" oninput="state.bookingDraft.notes=this.value"
+              placeholder="Misal: Membawa anak usia 4 tahun, butuh akses stroller..."
+              class="w-full p-3 rounded-xl border border-stone-300 text-xs focus:outline-none focus:border-terra-green">${d.notes}</textarea>
+          </div>
+        </div>
+      `;
+    }
+
+    function validateContactInline() {
+      const d = state.bookingDraft;
+      let valid = true;
+
+      const nameErr = document.getElementById("err-contact-name");
+      const phoneErr = document.getElementById("err-contact-phone");
+      const emailErr = document.getElementById("err-contact-email");
+
+      if (d.contactName.trim().length < 3) {
+        if (nameErr) { nameErr.innerText = "Nama pemesan minimal 3 karakter."; nameErr.classList.remove("hidden"); }
+        valid = false;
+      } else if (nameErr) {
+        nameErr.classList.add("hidden");
+      }
+
+      const phoneClean = d.contactPhone.replace(/[\s-]/g, "");
+      const indoPhoneRegex = /^(\+62|62|0)8[1-9][0-9]{6,10}$/;
+      if (!indoPhoneRegex.test(phoneClean)) {
+        if (phoneErr) { phoneErr.innerText = "Masukkan nomor HP Indonesia valid (contoh: 081234567890)."; phoneErr.classList.remove("hidden"); }
+        valid = false;
+      } else if (phoneErr) {
+        phoneErr.classList.add("hidden");
+      }
+
+      const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+      if (!emailRegex.test(d.contactEmail.trim())) {
+        if (emailErr) { emailErr.innerText = "Format email tidak valid."; emailErr.classList.remove("hidden"); }
+        valid = false;
+      } else if (emailErr) {
+        emailErr.classList.add("hidden");
+      }
+
+      return valid;
+    }
+
+    function renderBookingStep3(pricing) {
+      const d = state.bookingDraft;
+      const methods = [
+        { id: "QRIS", label: "QRIS Instan (GoPay, OVO, DANA, Mobile Banking)", icon: "📱" },
+        { id: "VA BCA", label: "Virtual Account BCA / Mandiri / BNI", icon: "🏦" },
+        { id: "E-Wallet", label: "GoPay / ShopeePay Direct", icon: "💳" },
+        { id: "Kartu Debit/Kredit", label: "Kartu Visa / Mastercard", icon: "💠" }
+      ];
+
+      return `
+        <!-- Ringkasan Kunjungan -->
+        <div class="bg-white rounded-2xl p-4 border border-stone-200/80 space-y-2">
+          <div class="flex items-center gap-3">
+            <div class="w-12 h-12 rounded-xl bg-gradient-to-br ${pricing.dest.gradient} flex items-center justify-center text-2xl">${pricing.dest.heroEmoji}</div>
+            <div>
+              <h3 class="font-extrabold text-xs text-stone-800">${pricing.dest.name}</h3>
+              <p class="text-[11px] text-terra-green font-bold">${pricing.ticket.name}</p>
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-2 pt-2 border-t border-stone-100 text-[11px]">
+            <div><span class="text-stone-400 block">Tanggal</span><strong>${formatDateIndo(d.date)}</strong></div>
+            <div><span class="text-stone-400 block">Sesi</span><strong>${d.session} WIB</strong></div>
+            <div><span class="text-stone-400 block">Pemesan</span><strong>${d.contactName}</strong></div>
+            <div><span class="text-stone-400 block">Peserta</span><strong>${d.adults} Dws, ${d.children} Ank, ${d.toddlers} Blt</strong></div>
+          </div>
+        </div>
+
+        <!-- Voucher Promo -->
+        <div class="bg-white rounded-2xl p-4 border border-stone-200/80 space-y-2.5">
+          <h3 class="font-extrabold text-xs text-stone-800">🎟️ Kode Voucher Promo</h3>
+          <div class="flex gap-2">
+            <input id="voucher-input" type="text" value="${d.voucherCode}"
+              oninput="state.bookingDraft.voucherCode=this.value.toUpperCase()"
+              placeholder="Contoh: TERANOVA10 atau PANENRAYA"
+              class="flex-1 min-h-[44px] px-3.5 rounded-xl border border-stone-300 text-xs font-bold uppercase focus:outline-none focus:border-terra-green" />
+            <button onclick="applyVoucherCode()" class="min-h-[44px] px-4 bg-terra-brown text-white text-xs font-bold rounded-xl">
+              Pakai
+            </button>
+          </div>
+          <div class="flex flex-wrap gap-1.5">
+            ${TERANOVA_CONFIG.vouchers.map(v => `
+              <button onclick="state.bookingDraft.voucherCode='${v.code}'; applyVoucherCode();"
+                class="text-[10px] font-bold px-2.5 py-1 rounded-lg bg-terra-goldLight text-amber-900 border border-amber-300">
+                + ${v.code}
+              </button>
+            `).join("")}
+          </div>
+          ${d.appliedVoucher ? `
+            <div class="flex items-center justify-between bg-emerald-50 text-terra-green px-3 py-2 rounded-xl text-xs font-bold">
+              <span>✓ Voucher ${d.appliedVoucher.code} aktif!</span>
+              <button onclick="state.bookingDraft.appliedVoucher=null; state.bookingDraft.voucherCode=''; renderApp();" class="text-rose-600 text-[11px]">Hapus</button>
+            </div>
+          ` : ""}
+        </div>
+
+        <!-- Rincian Harga Transparan -->
+        <div class="bg-white rounded-2xl p-4 border border-stone-200/80 space-y-2 text-xs">
+          <h3 class="font-extrabold text-stone-800 mb-1">Rincian Harga</h3>
+          <div class="flex justify-between text-stone-600">
+            <span>Dewasa (${d.adults} × ${formatRupiah(pricing.adultUnit)})</span>
+            <span class="font-semibold">${formatRupiah(pricing.adultTotal)}</span>
+          </div>
+          ${d.children > 0 ? `
+            <div class="flex justify-between text-stone-600">
+              <span>Anak (${d.children} × ${formatRupiah(pricing.childUnit)})</span>
+              <span class="font-semibold">${formatRupiah(pricing.childTotal)}</span>
+            </div>
+          ` : ""}
+          ${d.toddlers > 0 ? `
+            <div class="flex justify-between text-stone-500">
+              <span>Balita (${d.toddlers} × Gratis)</span>
+              <span>Rp 0</span>
+            </div>
+          ` : ""}
+          <div class="flex justify-between text-stone-600">
+            <span>Biaya Layanan Platform</span>
+            <span class="font-semibold">${formatRupiah(pricing.serviceFee)}</span>
+          </div>
+          ${pricing.discount > 0 ? `
+            <div class="flex justify-between text-terra-green font-bold">
+              <span>Diskon Voucher (${d.appliedVoucher.code})</span>
+              <span>− ${formatRupiah(pricing.discount)}</span>
+            </div>
+          ` : ""}
+          <div class="flex justify-between pt-2.5 border-t border-stone-200 text-sm font-extrabold text-stone-900">
+            <span>Total Tagihan</span>
+            <span class="text-terra-green">${formatRupiah(pricing.total)}</span>
+          </div>
+        </div>
+
+        <!-- Metode Pembayaran -->
+        <div class="bg-white rounded-2xl p-4 border border-stone-200/80 space-y-2">
+          <h3 class="font-extrabold text-xs text-stone-800">Metode Pembayaran</h3>
+          ${methods.map(m => `
+            <button onclick="state.bookingDraft.paymentMethod='${m.id}'; renderApp();"
+              class="w-full min-h-[46px] px-3.5 py-2.5 rounded-xl border flex items-center justify-between text-left ${
+                d.paymentMethod === m.id ? 'border-terra-green bg-terra-greenLight/40' : 'border-stone-200'
+              }">
+              <div class="flex items-center gap-2.5">
+                <span class="text-lg">${m.icon}</span>
+                <span class="text-xs font-bold text-stone-800">${m.label}</span>
+              </div>
+              <span class="w-4 h-4 rounded-full border-2 flex items-center justify-center ${d.paymentMethod === m.id ? 'border-terra-green' : 'border-stone-300'}">
+                ${d.paymentMethod === m.id ? '<span class="w-2 h-2 rounded-full bg-terra-green"></span>' : ''}
+              </span>
+            </button>
+          `).join("")}
+        </div>
+      `;
+    }
+
+    function applyVoucherCode() {
+      const code = state.bookingDraft.voucherCode.trim().toUpperCase();
+      if (!code) {
+        showToast("Masukkan kode voucher terlebih dahulu", "error");
+        return;
+      }
+      const found = TERANOVA_CONFIG.vouchers.find(v => v.code === code);
+      if (!found) {
+        showToast("Kode voucher tidak ditemukan atau tidak berlaku", "error");
+        return;
+      }
+      const pricing = calculateDraftPricing({ ...state.bookingDraft, appliedVoucher: null });
+      if (pricing.subtotal < found.minSpend) {
+        showToast(`Minimal transaksi ${formatRupiah(found.minSpend)} untuk voucher ${found.code}`, "error");
+        return;
+      }
+      state.bookingDraft.appliedVoucher = found;
+      showToast(`Voucher ${found.code} berhasil diterapkan!`, "success");
+      renderApp();
+    }
+
+    function handleBookingBack() {
+      if (state.bookingDraft.step > 1) {
+        state.bookingDraft.step--;
+        renderApp();
+      } else {
+        navigate("detail");
+      }
+    }
+
+    function handleBookingNext() {
+      const d = state.bookingDraft;
+      if (d.step === 1) {
+        const dest = getDestinationById(d.destId);
+        const ticket = getTicketById(dest, d.ticketId);
+        const rem = getRemainingQuota(ticket, d.date, d.session);
+        if (rem < d.adults + d.children) {
+          showToast("Kuota sesi ini tidak mencukupi, silakan pilih sesi lain", "error");
+          return;
+        }
+        d.step = 2;
+        renderApp();
+      } else if (d.step === 2) {
+        if (!validateContactInline()) {
+          showToast("Mohon periksa kembali data pemesan", "error");
+          return;
+        }
+        d.step = 3;
+        renderApp();
+      } else if (d.step === 3) {
+        createPendingBookingAndPay();
+      }
+    }
+
+    function createPendingBookingAndPay() {
+      const d = state.bookingDraft;
+      const pricing = calculateDraftPricing(d);
+      const newId = "BK-" + Math.floor(1000 + Math.random() * 9000);
+      const code = generateBookingCode();
+
+      const newBooking = {
+        id: newId,
+        code,
+        destId: pricing.dest.id,
+        destName: pricing.dest.name,
+        destCity: pricing.dest.city,
+        destEmoji: pricing.dest.heroEmoji,
+        ticketId: pricing.ticket.id,
+        ticketName: pricing.ticket.name,
+        date: d.date,
+        session: d.session,
+        adults: d.adults,
+        children: d.children,
+        toddlers: d.toddlers,
+        subtotal: pricing.subtotal,
+        serviceFee: pricing.serviceFee,
+        discount: pricing.discount,
+        total: pricing.total,
+        paymentMethod: d.paymentMethod,
+        status: "pending",
+        checkedIn: false,
+        reviewed: false,
+        createdAt: "Baru saja",
+        contactName: d.contactName,
+        contactPhone: d.contactPhone,
+        expiresAt: Date.now() + TERANOVA_CONFIG.brand.seatLockMinutes * 60 * 1000
+      };
+
+      state.bookings.unshift(newBooking);
+      navigate("payment", { activePaymentBookingId: newId });
+    }
+
+    /**
+     * ============================================================================
+     * 12. LAYAR 6: SIMULASI PEMBAYARAN (SEAT LOCK 15 MENIT)
+     * ============================================================================
+     */
+    function renderPaymentScreen() {
+      const booking = state.bookings.find(b => b.id === state.activePaymentBookingId);
+      if (!booking) return `<div class="p-6">Pesanan tidak ditemukan.</div>`;
+
+      startPaymentCountdown(booking);
+
+      return `
+        <div class="screen-fade p-5 space-y-4">
+          <div class="flex items-center justify-between">
+            <button onclick="navigate('bookings')" class="w-10 h-10 rounded-xl bg-white border border-stone-200 flex items-center justify-center font-bold">←</button>
+            <span class="text-xs font-extrabold text-stone-500">Langkah 4 dari 4 • Pembayaran</span>
+            <div class="w-10"></div>
+          </div>
+
+          <!-- Seat Lock Countdown Banner -->
+          <div class="bg-amber-50 border border-amber-300 rounded-2xl p-3.5 flex items-center justify-between">
+            <div>
+              <p class="text-[11px] font-bold text-amber-900">🔒 Kuota Sesi Dikunci Sementara</p>
+              <p class="text-[10px] text-amber-700">Selesaikan pembayaran sebelum waktu habis</p>
+            </div>
+            <span id="payment-countdown" class="font-mono font-extrabold text-base text-rose-600 bg-white px-3 py-1 rounded-xl border border-amber-200">15:00</span>
+          </div>
+
+          <!-- Kartu Instruksi Pembayaran -->
+          <div class="bg-white rounded-3xl p-5 border border-stone-200 shadow-sm text-center space-y-3">
+            <span class="bg-terra-greenLight text-terra-green text-[11px] font-extrabold px-3 py-1 rounded-full">${booking.paymentMethod}</span>
+            <div>
+              <p class="text-xs text-stone-400">Total yang Harus Dibayar</p>
+              <p class="text-2xl font-extrabold text-stone-900 mt-0.5">${formatRupiah(booking.total)}</p>
+            </div>
+
+            <div class="py-2">
+              ${generateQRSVG(booking.code + "-PAY", 150)}
+              <p class="text-[11px] text-stone-400 mt-2">Kode Referensi: <strong class="text-stone-700">${booking.code}</strong></p>
+            </div>
+
+            <div class="bg-stone-50 rounded-2xl p-3 text-left text-xs space-y-1">
+              <p class="font-bold text-stone-800">${booking.destName}</p>
+              <p class="text-stone-500">${booking.ticketName}</p>
+              <p class="text-terra-green font-semibold">${formatDateIndo(booking.date)} • ${booking.session}</p>
+            </div>
+          </div>
+
+          <!-- Panel Simulasi Demo Pembayaran -->
+          <div class="bg-stone-900 text-white rounded-3xl p-4 space-y-2.5">
+            <p class="text-[11px] uppercase tracking-wider text-amber-400 font-extrabold">🧪 Panel Simulasi Gateway Pembayaran</p>
+            <p class="text-[11px] text-stone-300 leading-relaxed">Pilih hasil transaksi di bawah untuk menguji alur kuota otomatis & penerbitan E-Tiket:</p>
+            <div class="grid grid-cols-1 gap-2 pt-1">
+              <button onclick="simulatePaymentOutcome('${booking.id}', 'success')"
+                class="min-h-[46px] w-full bg-terra-green hover:bg-emerald-600 text-white font-bold text-xs rounded-xl shadow">
+                ✅ Simulasikan Bayar Sukses (Terbitkan E-Tiket)
+              </button>
+              <div class="grid grid-cols-2 gap-2">
+                <button onclick="simulatePaymentOutcome('${booking.id}', 'failed')"
+                  class="min-h-[44px] bg-rose-600 hover:bg-rose-500 text-white font-bold text-xs rounded-xl">
+                  ❌ Bayar Gagal
+                </button>
+                <button onclick="simulatePaymentOutcome('${booking.id}', 'expired')"
+                  class="min-h-[44px] bg-stone-700 hover:bg-stone-600 text-stone-200 font-bold text-xs rounded-xl">
+                  ⌛ Kedaluwarsa
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function startPaymentCountdown(booking) {
+      if (paymentTimerInterval) clearInterval(paymentTimerInterval);
+      paymentTimerInterval = setInterval(() => {
+        const el = document.getElementById("payment-countdown");
+        if (!el) return;
+        const diff = Math.max(0, Math.floor((booking.expiresAt - Date.now()) / 1000));
+        const mins = String(Math.floor(diff / 60)).padStart(2, "0");
+        const secs = String(diff % 60).padStart(2, "0");
+        el.innerText = `${mins}:${secs}`;
+        if (diff <= 0) {
+          clearInterval(paymentTimerInterval);
+          simulatePaymentOutcome(booking.id, "expired");
+        }
+      }, 1000);
+    }
+
+    function simulatePaymentOutcome(bookingId, outcome) {
+      if (paymentTimerInterval) {
+        clearInterval(paymentTimerInterval);
+        paymentTimerInterval = null;
+      }
+      const booking = state.bookings.find(b => b.id === bookingId);
+      if (!booking) return;
+
+      if (outcome === "success") {
+        booking.status = "active";
+        consumeQuotaForBooking(booking); // Kuota berkurang setelah pembayaran sukses
+        state.notifications.unshift({
+          id: "n-" + Date.now(),
+          type: "booking",
+          title: `Pembayaran Sukses! (${booking.code})`,
+          body: `E-Tiket ${booking.destName} untuk ${formatDateIndo(booking.date)} siap digunakan.`,
+          time: "Baru saja",
+          read: false,
+          targetRoute: "eticket",
+          bookingId: booking.id
+        });
+        showToast("Pembayaran berhasil! E-Tiket QR diterbitkan.", "success");
+        navigate("eticket", { activeEticketBookingId: booking.id });
+      } else if (outcome === "failed") {
+        showToast("Pembayaran gagal diproses. Silakan coba lagi.", "error");
+      } else if (outcome === "expired") {
+        booking.status = "expired";
+        showToast("Waktu pembayaran habis. Kuota dikembalikan.", "info");
+        navigate("bookings", { bookingsTab: "cancelled" });
+      }
+    }
+
+    /**
+     * ============================================================================
+     * 13. LAYAR 7: E-TIKET QR INTERAKTIF
+     * ============================================================================
+     */
+    function renderEticketScreen() {
+      const booking = state.bookings.find(b => b.id === state.activeEticketBookingId) || state.bookings[0];
+      if (!booking) return `<div class="p-6">E-Tiket tidak ditemukan.</div>`;
+
+      return `
+        <div class="screen-fade p-5 space-y-4">
+          <div class="flex items-center justify-between">
+            <button onclick="navigate('bookings')" class="w-10 h-10 rounded-xl bg-white border border-stone-200 flex items-center justify-center font-bold">←</button>
+            <h1 class="font-extrabold text-sm text-stone-800">E-Tiket Kunjungan</h1>
+            <button onclick="copyVoucherCode('${booking.code}')" class="text-xs font-bold text-terra-green bg-terra-greenLight px-3 py-2 rounded-xl">Salin</button>
+          </div>
+
+          <!-- Boarding Pass / E-Ticket Card -->
+          <div class="bg-white rounded-[28px] overflow-hidden shadow-lg border border-stone-200">
+            <div class="bg-gradient-to-r from-terra-greenDark to-terra-green text-white p-5">
+              <div class="flex items-center justify-between">
+                <span class="text-[10px] font-extrabold uppercase tracking-widest text-emerald-200">TERANOVA E-PASS</span>
+                <span class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold ${
+                  booking.checkedIn ? 'bg-stone-200 text-stone-800' : 'bg-terra-gold text-stone-900'
+                }">
+                  ${booking.checkedIn ? "✓ Sudah Check-in" : "● Tiket Aktif"}
+                </span>
+              </div>
+              <h2 class="font-extrabold text-lg mt-2 leading-snug">${booking.destName}</h2>
+              <p class="text-xs text-emerald-100 mt-0.5">${booking.ticketName}</p>
+            </div>
+
+            <!-- QR Section -->
+            <div class="p-5 text-center relative">
+              ${generateQRSVG(booking.code, 168)}
+              <p class="text-[10px] text-stone-400 uppercase tracking-widest mt-3">Kode Booking</p>
+              <p class="font-mono font-extrabold text-xl text-stone-900 tracking-wider mt-0.5">${booking.code}</p>
+              <p class="text-[11px] text-stone-500 mt-1">Tunjukkan kode QR ini kepada petugas di gerbang masuk</p>
+            </div>
+
+            <!-- Garis Sobekan Tiket -->
+            <div class="relative flex items-center justify-between px-4">
+              <div class="w-5 h-5 rounded-full bg-terra-cream -ml-6 border border-stone-200"></div>
+              <div class="flex-1 border-t-2 border-dashed border-stone-200"></div>
+              <div class="w-5 h-5 rounded-full bg-terra-cream -mr-6 border border-stone-200"></div>
+            </div>
+
+            <!-- Detail Kunjungan -->
+            <div class="p-5 grid grid-cols-2 gap-3.5 text-xs">
+              <div>
+                <p class="text-[10px] text-stone-400">Tanggal Kunjungan</p>
+                <p class="font-extrabold text-stone-800 mt-0.5">${formatDateIndo(booking.date)}</p>
+              </div>
+              <div>
+                <p class="text-[10px] text-stone-400">Sesi Waktu</p>
+                <p class="font-extrabold text-terra-green mt-0.5">${booking.session} WIB</p>
+              </div>
+              <div>
+                <p class="text-[10px] text-stone-400">Pemesan</p>
+                <p class="font-bold text-stone-800 mt-0.5">${booking.contactName}</p>
+              </div>
+              <div>
+                <p class="text-[10px] text-stone-400">Jumlah Peserta</p>
+                <p class="font-bold text-stone-800 mt-0.5">${booking.adults} Dewasa, ${booking.children} Anak, ${booking.toddlers} Balita</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Aksi Cepat -->
+          <div class="grid grid-cols-2 gap-2.5">
+            <button onclick="showToast('Jadwal kunjungan ditambahkan ke Kalender perangkat!', 'success')"
+              class="min-h-[46px] bg-white border border-stone-200 rounded-2xl text-xs font-bold text-stone-800 flex items-center justify-center gap-1.5 shadow-sm active:scale-95">
+              📅 Simpan Kalender
+            </button>
+            <button onclick="showToast('Membuka navigasi peta menuju ${booking.destCity}...', 'info')"
+              class="min-h-[46px] bg-terra-green text-white rounded-2xl text-xs font-bold flex items-center justify-center gap-1.5 shadow-sm active:scale-95">
+              🧭 Petunjuk Arah
+            </button>
+          </div>
+        </div>
+      `;
+    }
+
+    /**
+     * ============================================================================
+     * 14. LAYAR 8 & 9: PESANAN SAYA (RESCHEDULE, BATAL/REFUND) & FORM ULASAN
+     * ============================================================================
+     */
+    function renderBookingsScreen() {
+      const tab = state.bookingsTab;
+      const filtered = state.bookings.filter(b => {
+        if (tab === "active") return b.status === "active" || b.status === "pending";
+        if (tab === "completed") return b.status === "completed";
+        return b.status === "cancelled" || b.status === "expired";
+      });
+
+      const tabs = [
+        { id: "active", label: "Aktif" },
+        { id: "completed", label: "Selesai" },
+        { id: "cancelled", label: "Dibatalkan" }
+      ];
+
+      return `
+        <div class="screen-fade">
+          <div class="bg-white px-5 pt-5 pb-3 border-b border-stone-200 sticky top-0 z-20">
+            <h1 class="font-extrabold text-lg text-stone-800 mb-3">Pesanan Saya</h1>
+            <div class="grid grid-cols-3 bg-stone-100 p-1 rounded-2xl">
+              ${tabs.map(t => `
+                <button onclick="state.bookingsTab='${t.id}'; renderApp();"
+                  class="py-2 rounded-xl text-xs font-extrabold transition ${
+                    tab === t.id ? 'bg-white text-terra-green shadow-sm' : 'text-stone-500'
+                  }">
+                  ${t.label}
+                </button>
+              `).join("")}
+            </div>
+          </div>
+
+          <div class="p-4 space-y-3.5">
+            ${filtered.length === 0 ? `
+              <div class="bg-white rounded-3xl p-8 text-center border border-stone-200/70 mt-4">
+                <div class="text-5xl mb-3">🎟️</div>
+                <h3 class="font-extrabold text-sm text-stone-800">Belum Ada Pesanan di Tab Ini</h3>
+                <p class="text-xs text-stone-500 mt-1">Yuk rencanakan liburan agrowisata pertamamu bersama keluarga!</p>
+                <button onclick="navigate('explore')" class="mt-4 min-h-[44px] px-5 bg-terra-green text-white text-xs font-bold rounded-2xl">
+                  Cari Destinasi
+                </button>
+              </div>
+            ` : filtered.map(b => renderBookingCard(b)).join("")}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderBookingCard(b) {
+      const statusBadge = {
+        pending: `<span class="bg-amber-100 text-amber-800 text-[10px] font-extrabold px-2.5 py-0.5 rounded-full">Menunggu Bayar</span>`,
+        active: `<span class="bg-emerald-100 text-terra-green text-[10px] font-extrabold px-2.5 py-0.5 rounded-full">E-Tiket Siap</span>`,
+        completed: `<span class="bg-sky-100 text-sky-800 text-[10px] font-extrabold px-2.5 py-0.5 rounded-full">Selesai</span>`,
+        cancelled: `<span class="bg-rose-100 text-rose-700 text-[10px] font-extrabold px-2.5 py-0.5 rounded-full">Dibatalkan</span>`,
+        expired: `<span class="bg-stone-200 text-stone-600 text-[10px] font-extrabold px-2.5 py-0.5 rounded-full">Kedaluwarsa</span>`
+      };
+
+      return `
+        <div class="bg-white rounded-3xl p-4 border border-stone-200/80 shadow-sm space-y-3">
+          <div class="flex items-center justify-between text-[11px]">
+            <span class="font-mono font-bold text-stone-500">${b.code}</span>
+            ${statusBadge[b.status] || ""}
+          </div>
+
+          <div class="flex items-center gap-3">
+            <div class="w-12 h-12 rounded-2xl bg-terra-greenLight flex items-center justify-center text-2xl flex-shrink-0">
+              ${b.destEmoji}
+            </div>
+            <div class="flex-1 min-w-0">
+              <h3 class="font-extrabold text-sm text-stone-800 truncate">${b.destName}</h3>
+              <p class="text-xs text-stone-500 truncate">${b.ticketName}</p>
+              <p class="text-[11px] font-bold text-terra-green mt-0.5">${formatDateIndo(b.date)} • ${b.session}</p>
+            </div>
+          </div>
+
+          <div class="flex items-center justify-between pt-2.5 border-t border-stone-100 text-xs">
+            <span class="text-stone-400">${b.adults + b.children + b.toddlers} Peserta</span>
+            <span class="font-extrabold text-stone-800">${formatRupiah(b.total)}</span>
+          </div>
+
+          ${b.refundInfo ? `
+            <div class="bg-rose-50 text-rose-800 text-[11px] px-3 py-2 rounded-xl font-medium">
+              Dana refund sebesar <strong>${formatRupiah(b.refundInfo)}</strong> telah diproses ke metode pembayaran awal.
+            </div>
+          ` : ""}
+
+          <!-- Tombol Aksi Sesuai Status -->
+          <div class="flex flex-wrap gap-2 pt-1">
+            ${b.status === "pending" ? `
+              <button onclick="navigate('payment', { activePaymentBookingId: '${b.id}' })"
+                class="flex-1 min-h-[44px] bg-terra-gold text-stone-900 font-extrabold text-xs rounded-xl">
+                Lanjutkan Bayar
+              </button>
+            ` : ""}
+
+            ${b.status === "active" ? `
+              <button onclick="navigate('eticket', { activeEticketBookingId: '${b.id}' })"
+                class="flex-1 min-h-[44px] bg-terra-green text-white font-bold text-xs rounded-xl">
+                Lihat E-Tiket QR
+              </button>
+              <button onclick="openRescheduleModal('${b.id}')"
+                class="min-h-[44px] px-3 bg-stone-100 text-stone-700 font-bold text-xs rounded-xl">
+                Reschedule
+              </button>
+              <button onclick="openCancelModal('${b.id}')"
+                class="min-h-[44px] px-3 bg-rose-50 text-rose-600 font-bold text-xs rounded-xl">
+                Batalkan
+              </button>
+            ` : ""}
+
+            ${b.status === "completed" ? `
+              ${!b.reviewed ? `
+                <button onclick="navigate('review', { activeReviewBookingId: '${b.id}' })"
+                  class="flex-1 min-h-[44px] bg-terra-gold text-stone-900 font-extrabold text-xs rounded-xl">
+                  ⭐ Beri Ulasan
+                </button>
+              ` : `
+                <span class="flex-1 min-h-[44px] bg-stone-100 text-stone-500 font-bold text-xs rounded-xl flex items-center justify-center">
+                  ✓ Ulasan Terkirim
+                </span>
+              `}
+              <button onclick="openDetail('${b.destId}')"
+                class="min-h-[44px] px-4 bg-terra-greenLight text-terra-green font-bold text-xs rounded-xl">
+                Pesan Lagi
+              </button>
+            ` : ""}
+          </div>
+        </div>
+      `;
+    }
+
+    function openRescheduleModal(bookingId) {
+      const b = state.bookings.find(item => item.id === bookingId);
+      const dest = getDestinationById(b.destId);
+      const ticket = getTicketById(dest, b.ticketId);
+      const minDate = getTomorrowDateStr(1);
+
+      openModal(`
+        <div class="space-y-4">
+          <h3 class="font-extrabold text-base text-stone-800">Ubah Jadwal Kunjungan</h3>
+          <p class="text-xs text-stone-500">Pilih tanggal dan sesi baru untuk <strong>${b.destName}</strong> (Gratis 1x perubahan jadwal).</p>
+          <div>
+            <label class="block text-xs font-bold mb-1">Tanggal Baru</label>
+            <input id="resched-date" type="date" min="${minDate}" value="${getTomorrowDateStr(2)}"
+              class="w-full min-h-[44px] px-3 rounded-xl border border-stone-300 text-xs font-bold" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold mb-1">Sesi Baru</label>
+            <select id="resched-session" class="w-full min-h-[44px] px-3 rounded-xl border border-stone-300 text-xs font-bold">
+              ${ticket.sessions.map(s => `<option value="${s}">${s} WIB</option>`).join("")}
+            </select>
+          </div>
+          <button onclick="confirmReschedule('${b.id}')" class="w-full min-h-[48px] bg-terra-green text-white font-bold text-xs rounded-2xl">
+            Simpan Perubahan Jadwal
+          </button>
+        </div>
+      `);
+    }
+
+    function confirmReschedule(bookingId) {
+      const b = state.bookings.find(item => item.id === bookingId);
+      const newDate = document.getElementById("resched-date").value;
+      const newSession = document.getElementById("resched-session").value;
+      if (!newDate) return;
+
+      releaseQuotaForBooking(b);
+      b.date = newDate;
+      b.session = newSession;
+      consumeQuotaForBooking(b);
+
+      closeModal();
+      showToast(`Jadwal berhasil diubah ke ${formatDateIndo(newDate)}!`, "success");
+      renderApp();
+    }
+
+    function openCancelModal(bookingId) {
+      const b = state.bookings.find(item => item.id === bookingId);
+      const calc = calculateRefundAmount(b);
+
+      openModal(`
+        <div class="space-y-4">
+          <h3 class="font-extrabold text-base text-rose-700">Batalkan Pesanan?</h3>
+          <div class="bg-amber-50 border border-amber-200 rounded-2xl p-3.5 text-xs space-y-1.5">
+            <p class="font-bold text-amber-900">Kebijakan Mitra: ${calc.policy.type}</p>
+            <p class="text-amber-800">${calc.policy.summary}</p>
+          </div>
+          <div class="bg-stone-50 rounded-2xl p-3.5 text-xs space-y-1.5">
+            <div class="flex justify-between">
+              <span class="text-stone-500">Total Dibayar</span>
+              <span class="font-bold">${formatRupiah(b.total)}</span>
+            </div>
+            <div class="flex justify-between">
+              <span class="text-stone-500">Persentase Refund</span>
+              <span class="font-bold text-terra-green">${calc.pct}%</span>
+            </div>
+            <div class="flex justify-between pt-2 border-t border-stone-200 text-sm font-extrabold">
+              <span>Estimasi Dana Kembali</span>
+              <span class="text-terra-green">${formatRupiah(calc.refundAmount)}</span>
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-2.5">
+            <button onclick="closeModal()" class="min-h-[46px] bg-stone-100 text-stone-700 font-bold text-xs rounded-2xl">Kembali</button>
+            <button onclick="confirmCancelBooking('${b.id}', ${calc.refundAmount})" class="min-h-[46px] bg-rose-600 text-white font-bold text-xs rounded-2xl">Ya, Batalkan</button>
+          </div>
+        </div>
+      `);
+    }
+
+    function confirmCancelBooking(bookingId, refundAmount) {
+      const b = state.bookings.find(item => item.id === bookingId);
+      b.status = "cancelled";
+      b.refundInfo = refundAmount;
+      releaseQuotaForBooking(b); // Kuota dikembalikan saat pesanan dibatalkan
+
+      closeModal();
+      showToast(`Pesanan dibatalkan. Refund ${formatRupiah(refundAmount)} diproses.`, "info");
+      navigate("bookings", { bookingsTab: "cancelled" });
+    }
+
+    // Layar Form Ulasan
+    let reviewDraft = { rating: 5, text: "", photoSelected: "" };
+
+    function renderReviewScreen() {
+      const b = state.bookings.find(item => item.id === state.activeReviewBookingId) || state.bookings.find(item => item.status === "completed");
+      if (!b) return `<div class="p-6">Pesanan tidak ditemukan.</div>`;
+
+      const photoOptions = ["🍓📸", "🌿👨‍👩‍👧", "☕🌄", "🐄🥛"];
+
+      return `
+        <div class="screen-fade p-5 space-y-4">
+          <div class="flex items-center gap-3">
+            <button onclick="navigate('bookings')" class="w-10 h-10 rounded-xl bg-white border border-stone-200 flex items-center justify-center font-bold">←</button>
+            <h1 class="font-extrabold text-base text-stone-800">Beri Ulasan Kunjungan</h1>
+          </div>
+
+          <div class="bg-white rounded-3xl p-4 border border-stone-200 flex items-center gap-3">
+            <div class="w-14 h-14 rounded-2xl bg-terra-greenLight flex items-center justify-center text-3xl">${b.destEmoji}</div>
+            <div>
+              <h2 class="font-extrabold text-sm text-stone-800">${b.destName}</h2>
+              <p class="text-xs text-stone-500">${b.ticketName}</p>
+            </div>
+          </div>
+
+          <div class="bg-white rounded-3xl p-5 border border-stone-200 space-y-4">
+            <div class="text-center">
+              <p class="text-xs font-bold text-stone-600 mb-2">Bagaimana pengalaman wisatamu?</p>
+              <div class="flex justify-center gap-2">
+                ${[1, 2, 3, 4, 5].map(star => `
+                  <button onclick="reviewDraft.rating=${star}; renderApp();"
+                    class="w-11 h-11 rounded-2xl text-2xl transition ${star <= reviewDraft.rating ? 'bg-terra-goldLight scale-105' : 'bg-stone-100 grayscale'}">
+                    ⭐
+                  </button>
+                `).join("")}
+              </div>
+              <p class="text-xs font-extrabold text-amber-600 mt-2">
+                ${["", "Kurang Memuaskan", "Cukup Baik", "Bagus", "Sangat Berkesan", "Luar Biasa! 🌟"][reviewDraft.rating]}
+              </p>
+            </div>
+
+            <div>
+              <label class="block text-xs font-bold text-stone-700 mb-1.5">Ceritakan Pengalamanmu</label>
+              <textarea rows="4" oninput="reviewDraft.text=this.value"
+                placeholder="Ceritakan keseruan memetik hasil panen, keramahan pemandu, atau fasilitas untuk keluarga..."
+                class="w-full p-3.5 rounded-2xl border border-stone-300 text-xs focus:outline-none focus:border-terra-green">${reviewDraft.text}</textarea>
+            </div>
+
+            <div>
+              <p class="text-xs font-bold text-stone-700 mb-1.5">Simulasi Unggah Foto Momen</p>
+              <div class="flex gap-2">
+                ${photoOptions.map(p => `
+                  <button onclick="reviewDraft.photoSelected = reviewDraft.photoSelected === '${p}' ? '' : '${p}'; renderApp();"
+                    class="min-h-[44px] px-3 rounded-xl border text-base ${reviewDraft.photoSelected === p ? 'border-terra-green bg-terra-greenLight' : 'border-stone-200 bg-stone-50'}">
+                    ${p}
+                  </button>
+                `).join("")}
+              </div>
+            </div>
+
+            <button onclick="submitReview('${b.id}')" class="w-full min-h-[48px] bg-terra-green text-white font-bold text-xs rounded-2xl shadow-md">
+              Kirim Ulasan Sekarang
+            </button>
+          </div>
+        </div>
+      `;
+    }
+
+    function submitReview(bookingId) {
+      if (reviewDraft.text.trim().length < 5) {
+        showToast("Tuliskan ulasan singkat minimal 5 karakter", "error");
+        return;
+      }
+      const b = state.bookings.find(item => item.id === bookingId);
+      const dest = getDestinationById(b.destId);
+
+      dest.reviews.unshift({
+        id: "rev-" + Date.now(),
+        user: state.user.name,
+        date: "Baru saja",
+        rating: reviewDraft.rating,
+        text: reviewDraft.text.trim(),
+        photoEmoji: reviewDraft.photoSelected
+      });
+      dest.reviewCount += 1;
+      b.reviewed = true;
+      reviewDraft = { rating: 5, text: "", photoSelected: "" };
+
+      showToast("Terima kasih! Ulasanmu berhasil diterbitkan.", "success");
+      openDetail(dest.id);
+    }
+
+    /**
+     * ============================================================================
+     * 15. LAYAR 10 & 11: FAVORIT, NOTIFIKASI, PROFIL & MODE MITRA
+     * ============================================================================
+     */
+    function renderFavoritesScreen() {
+      const favDests = state.destinations.filter(d => state.favorites.includes(d.id));
+      return `
+        <div class="screen-fade">
+          <div class="bg-white px-5 pt-5 pb-4 border-b border-stone-200">
+            <h1 class="font-extrabold text-lg text-stone-800">Destinasi Favorit ❤️</h1>
+            <p class="text-xs text-stone-500">Simpan rencana liburan kebun & peternakan impianmu</p>
+          </div>
+          <div class="p-4 space-y-4">
+            ${favDests.length === 0 ? `
+              <div class="bg-white rounded-3xl p-8 text-center border border-stone-200/70 mt-4">
+                <div class="text-5xl mb-3">🤍🌱</div>
+                <h3 class="font-extrabold text-sm text-stone-800">Daftar Favorit Masih Kosong</h3>
+                <p class="text-xs text-stone-500 mt-1">Tekan ikon hati pada destinasi untuk menyimpannya di sini.</p>
+                <button onclick="navigate('explore')" class="mt-4 min-h-[44px] px-5 bg-terra-green text-white text-xs font-bold rounded-2xl">
+                  Jelajahi Destinasi
+                </button>
+              </div>
+            ` : favDests.map(d => renderDestinationCard(d, false)).join("")}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderNotificationsScreen() {
+      return `
+        <div class="screen-fade">
+          <div class="bg-white px-5 pt-5 pb-4 border-b border-stone-200 flex items-center justify-between">
+            <div class="flex items-center gap-3">
+              <button onclick="navigate('home')" class="w-10 h-10 rounded-xl bg-stone-100 flex items-center justify-center font-bold">←</button>
+              <h1 class="font-extrabold text-base text-stone-800">Notifikasi</h1>
+            </div>
+            <button onclick="state.notifications.forEach(n => n.read = true); renderApp();" class="text-xs font-bold text-terra-green">
+              Tandai Dibaca
+            </button>
+          </div>
+          <div class="p-4 space-y-2.5">
+            ${state.notifications.map(n => `
+              <div onclick="handleNotificationClick('${n.id}')"
+                class="p-4 rounded-2xl border transition cursor-pointer ${n.read ? 'bg-white border-stone-200/70' : 'bg-emerald-50/70 border-emerald-200'}">
+                <div class="flex items-start justify-between gap-2">
+                  <h3 class="font-extrabold text-xs text-stone-800">${n.title}</h3>
+                  <span class="text-[10px] text-stone-400 whitespace-nowrap">${n.time}</span>
+                </div>
+                <p class="text-xs text-stone-600 mt-1 leading-relaxed">${n.body}</p>
+              </div>
+            `).join("")}
+          </div>
+        </div>
+      `;
+    }
+
+    function handleNotificationClick(notifId) {
+      const n = state.notifications.find(item => item.id === notifId);
+      if (!n) return;
+      n.read = true;
+      if (n.targetRoute === "eticket" && n.bookingId) {
+        navigate("eticket", { activeEticketBookingId: n.bookingId });
+      } else if (n.targetRoute) {
+        navigate(n.targetRoute);
+      } else {
+        renderApp();
+      }
+    }
+
+    function renderProfileScreen() {
+      const u = state.user;
+      return `
+        <div class="screen-fade p-5 space-y-4">
+          <h1 class="font-extrabold text-lg text-stone-800">Profil & Pengaturan</h1>
+
+          <!-- Kartu Profil -->
+          <div class="bg-gradient-to-br from-terra-greenDark to-terra-green text-white rounded-3xl p-5 shadow-md flex items-center gap-4">
+            <div class="w-14 h-14 rounded-2xl bg-white/20 backdrop-blur flex items-center justify-center text-2xl font-extrabold">
+              ${u.name.charAt(0)}
+            </div>
+            <div class="flex-1 min-w-0">
+              <span class="bg-terra-gold text-stone-900 text-[10px] font-extrabold px-2.5 py-0.5 rounded-full">${u.memberLevel}</span>
+              <h2 class="font-extrabold text-base mt-1 truncate">${u.name}</h2>
+              <p class="text-xs text-emerald-100 truncate">${u.email} • ${u.phone}</p>
+            </div>
+          </div>
+
+          <!-- Toggle Mode Mitra (Demo) -->
+          <div class="bg-amber-50 border-2 border-amber-300 rounded-3xl p-4 space-y-3">
+            <div class="flex items-center justify-between gap-3">
+              <div>
+                <span class="text-[10px] font-extrabold uppercase tracking-wider text-terra-brown">Demo Ekosistem Mitra</span>
+                <h3 class="font-extrabold text-sm text-stone-800 mt-0.5">🧑‍🌾 Mode Mitra Pengelola Kebun</h3>
+                <p class="text-[11px] text-stone-600 mt-0.5">Kelola kuota sesi, harga tiket, & simulasi scan check-in pengunjung.</p>
+              </div>
+              <label class="relative inline-flex items-center cursor-pointer">
+                <input type="checkbox" ${u.partnerMode ? "checked" : ""}
+                  onchange="state.user.partnerMode = this.checked; showToast(this.checked ? 'Mode Mitra Aktif!' : 'Kembali ke Mode Wisatawan', 'info'); renderApp();"
+                  class="sr-only peer">
+                <div class="w-12 h-7 bg-stone-300 rounded-full peer peer-checked:bg-terra-green after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-6 after:w-6 after:transition-all peer-checked:after:translate-x-5"></div>
+              </label>
+            </div>
+            ${u.partnerMode ? `
+              <button onclick="navigate('partner')" class="w-full min-h-[44px] bg-terra-brown text-white font-bold text-xs rounded-2xl shadow">
+                Buka Dashboard Mitra Sekarang →
+              </button>
+            ` : ""}
+          </div>
+
+          <!-- Preferensi -->
+          <div class="bg-white rounded-3xl p-4 border border-stone-200/80 divide-y divide-stone-100 text-xs">
+            <div class="py-3 flex items-center justify-between">
+              <div>
+                <p class="font-bold text-stone-800">Notifikasi Pengingat H-1</p>
+                <p class="text-[11px] text-stone-400">Kirim pengingat jadwal panen & cuaca</p>
+              </div>
+              <input type="checkbox" ${u.notifPush ? "checked" : ""} onchange="state.user.notifPush=this.checked" class="w-5 h-5 accent-terra-green" />
+            </div>
+            <div class="py-3 flex items-center justify-between">
+              <div>
+                <p class="font-bold text-stone-800">Info Musim Panen & Promo</p>
+                <p class="text-[11px] text-stone-400">Kabar buah siap petik di Jawa Barat</p>
+              </div>
+              <input type="checkbox" ${u.notifPromo ? "checked" : ""} onchange="state.user.notifPromo=this.checked" class="w-5 h-5 accent-terra-green" />
+            </div>
+            <div class="py-3 flex items-center justify-between">
+              <span class="font-bold text-stone-800">Bahasa Aplikasi</span>
+              <span class="font-bold text-terra-green">Bahasa Indonesia (ID)</span>
+            </div>
+          </div>
+
+          <!-- Tentang TERANOVA -->
+          <div class="bg-white rounded-3xl p-4 border border-stone-200/80 space-y-1.5">
+            <h3 class="font-extrabold text-xs text-stone-800">Tentang TERANOVA v1.0</h3>
+            <p class="text-[11px] text-stone-500 leading-relaxed">
+              TERANOVA (Terra + Nova) adalah platform agrowisata terintegrasi yang memberdayakan petani dan pengelola lahan Jawa Barat melalui wisata edukatif berkelanjutan.
+            </p>
+          </div>
+        </div>
+      `;
+    }
+
+    /**
+     * ============================================================================
+     * 16. LAYAR 12: DASHBOARD MODE MITRA (KELOLA KUOTA, HARGA, SCAN CHECK-IN)
+     * ============================================================================
+     */
+    function renderPartnerDashboardScreen() {
+      const dest = getDestinationById(state.partner.managedDestId);
+      const destBookings = state.bookings.filter(b => b.destId === dest.id && b.status !== "cancelled" && b.status !== "expired");
+      const totalRevenue = destBookings.reduce((sum, b) => sum + b.total, 0);
+      const totalVisitors = destBookings.reduce((sum, b) => sum + b.adults + b.children + b.toddlers, 0);
+
+      return `
+        <div class="screen-fade pb-8">
+          <div class="bg-terra-brown text-white px-5 pt-5 pb-6 rounded-b-[28px]">
+            <div class="flex items-center justify-between mb-3">
+              <button onclick="navigate('profile')" class="px-3 py-1.5 rounded-xl bg-white/15 text-xs font-bold">← Mode Wisatawan</button>
+              <span class="bg-terra-gold text-stone-900 text-[10px] font-extrabold px-2.5 py-0.5 rounded-full">DASHBOARD MITRA</span>
+            </div>
+            <select onchange="state.partner.managedDestId=this.value; renderApp();"
+              class="w-full bg-white/15 border border-white/25 text-white font-extrabold text-sm rounded-2xl px-3.5 py-2.5 focus:outline-none">
+              ${state.destinations.map(d => `<option value="${d.id}" class="text-stone-900" ${d.id === dest.id ? "selected" : ""}>${d.heroEmoji} ${d.name}</option>`).join("")}
+            </select>
+          </div>
+
+          <div class="p-4 space-y-4">
+            <!-- Ringkasan Statistik Mitra -->
+            <div class="grid grid-cols-2 gap-3">
+              <div class="bg-white p-4 rounded-2xl border border-stone-200 shadow-sm">
+                <p class="text-[11px] text-stone-400 font-semibold">Pendapatan Kotor</p>
+                <p class="font-extrabold text-base text-terra-green mt-1">${formatRupiah(totalRevenue)}</p>
+                <p class="text-[10px] text-emerald-600 mt-0.5">Komisi platform 15%</p>
+              </div>
+              <div class="bg-white p-4 rounded-2xl border border-stone-200 shadow-sm">
+                <p class="text-[11px] text-stone-400 font-semibold">Total Pengunjung</p>
+                <p class="font-extrabold text-base text-stone-800 mt-1">${totalVisitors} Orang</p>
+                <p class="text-[10px] text-stone-400 mt-0.5">${destBookings.length} transaksi aktif</p>
+              </div>
+            </div>
+
+            <!-- Simulasi Scan Check-in E-Tiket -->
+            <div class="bg-white rounded-3xl p-4 border border-stone-200 shadow-sm space-y-3">
+              <h2 class="font-extrabold text-xs uppercase tracking-wider text-terra-brown">📷 Simulasi Scan Check-In Tiket</h2>
+              <div class="flex gap-2">
+                <input type="text" value="${state.partner.scanInput}"
+                  oninput="state.partner.scanInput=this.value.toUpperCase()"
+                  placeholder="Masukkan kode booking (TRN-...)"
+                  class="flex-1 min-h-[44px] px-3.5 rounded-xl border border-stone-300 font-mono text-xs font-bold uppercase" />
+                <button onclick="partnerScanTicket()" class="min-h-[44px] px-4 bg-terra-green text-white font-bold text-xs rounded-xl">
+                  Scan QR
+                </button>
+              </div>
+              ${state.partner.scanResult ? `
+                <div class="p-3 rounded-2xl text-xs font-semibold ${state.partner.scanResult.ok ? 'bg-emerald-50 text-terra-green border border-emerald-200' : 'bg-rose-50 text-rose-700 border border-rose-200'}">
+                  ${state.partner.scanResult.msg}
+                </div>
+              ` : ""}
+            </div>
+
+            <!-- Pengaturan Kuota & Harga Real-Time -->
+            <div class="bg-white rounded-3xl p-4 border border-stone-200 shadow-sm space-y-3">
+              <div>
+                <h2 class="font-extrabold text-xs uppercase tracking-wider text-terra-brown">⚙️ Atur Kuota & Harga Tiket</h2>
+                <p class="text-[11px] text-stone-500 mt-0.5">Perubahan langsung memengaruhi ketersediaan di sisi wisatawan.</p>
+              </div>
+              ${dest.tickets.map(t => `
+                <div class="p-3.5 rounded-2xl bg-stone-50 border border-stone-200 space-y-2.5">
+                  <p class="font-extrabold text-xs text-stone-800">${t.name}</p>
+                  <div class="grid grid-cols-2 gap-2.5 text-xs">
+                    <div>
+                      <label class="text-[10px] text-stone-500 block mb-1">Harga Dewasa (Rp)</label>
+                      <input type="number" step="5000" min="10000" value="${t.priceAdult}"
+                        onchange="updatePartnerTicket('${dest.id}', '${t.id}', 'priceAdult', this.value)"
+                        class="w-full min-h-[40px] px-2.5 rounded-xl border border-stone-300 font-bold bg-white" />
+                    </div>
+                    <div>
+                      <label class="text-[10px] text-stone-500 block mb-1">Kuota Per Sesi</label>
+                      <input type="number" min="0" max="100" value="${t.defaultQuota}"
+                        onchange="updatePartnerTicket('${dest.id}', '${t.id}', 'defaultQuota', this.value)"
+                        class="w-full min-h-[40px] px-2.5 rounded-xl border border-stone-300 font-bold bg-white" />
+                    </div>
+                  </div>
+                </div>
+              `).join("")}
+            </div>
+
+            <!-- Daftar Pesanan Masuk -->
+            <div class="bg-white rounded-3xl p-4 border border-stone-200 shadow-sm space-y-2.5">
+              <h2 class="font-extrabold text-xs uppercase tracking-wider text-stone-500">📋 Pesanan Masuk (${destBookings.length})</h2>
+              ${destBookings.length === 0 ? `<p class="text-xs text-stone-400">Belum ada pesanan untuk destinasi ini.</p>` : destBookings.map(b => `
+                <div class="p-3 rounded-2xl border border-stone-100 bg-stone-50/70 flex items-center justify-between text-xs">
+                  <div>
+                    <p class="font-mono font-extrabold text-stone-800">${b.code} • ${b.contactName}</p>
+                    <p class="text-[11px] text-stone-500">${formatDateIndo(b.date)} (${b.session})</p>
+                  </div>
+                  <span class="px-2.5 py-1 rounded-full text-[10px] font-extrabold ${b.checkedIn ? 'bg-emerald-100 text-terra-green' : 'bg-amber-100 text-amber-800'}">
+                    ${b.checkedIn ? "Checked-In" : "Siap Masuk"}
+                  </span>
+                </div>
+              `).join("")}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function updatePartnerTicket(destId, ticketId, field, rawVal) {
+      const dest = getDestinationById(destId);
+      const ticket = getTicketById(dest, ticketId);
+      const val = Math.max(0, Number(rawVal) || 0);
+      ticket[field] = val;
+      showToast("Perubahan mitra disimpan & aktif di katalog wisatawan!", "success");
+    }
+
+    function partnerScanTicket() {
+      const code = state.partner.scanInput.trim().toUpperCase();
+      const found = state.bookings.find(b => b.code === code);
+      if (!found) {
+        state.partner.scanResult = { ok: false, msg: `❌ Kode booking "${code}" tidak ditemukan dalam sistem.` };
+      } else if (found.status !== "active") {
+        state.partner.scanResult = { ok: false, msg: `⚠️ Tiket ${code} berstatus "${found.status}" dan tidak dapat check-in.` };
+      } else if (found.checkedIn) {
+        state.partner.scanResult = { ok: false, msg: `⚠️ Tiket ${code} atas nama ${found.contactName} sudah pernah check-in.` };
+      } else {
+        found.checkedIn = true;
+        found.status = "completed";
+        state.partner.scanResult = {
+          ok: true,
+          msg: `✅ Check-in Berhasil! Selamat datang ${found.contactName} (${found.adults + found.children + found.toddlers} peserta) di ${found.destName}.`
+        };
+        showToast("Check-in pengunjung berhasil diverifikasi!", "success");
+      }
+      renderApp();
+    }
+
+    /**
+     * ============================================================================
+     * 17. BOTTOM NAVIGATION & MAIN RENDER LOOP
+     * ============================================================================
+     */
+    function renderBottomNav() {
+      const navEl = document.getElementById("bottom-nav");
+      const showNavRoutes = ["home", "explore", "bookings", "favorites", "profile"];
+      if (!showNavRoutes.includes(state.route)) {
+        navEl.classList.add("hidden");
+        return;
+      }
+
+      navEl.classList.remove("hidden");
+      const items = [
+        { id: "home", label: "Beranda", icon: "🏡" },
+        { id: "explore", label: "Jelajah", icon: "🧭" },
+        { id: "bookings", label: "Pesanan", icon: "🎟️" },
+        { id: "favorites", label: "Favorit", icon: "❤️" },
+        { id: "profile", label: "Profil", icon: "👤" }
+      ];
+
+      navEl.innerHTML = items.map(item => {
+        const active = state.route === item.id;
+        return `
+          <button onclick="navigate('${item.id}')"
+            class="min-w-[58px] min-h-[48px] px-2 py-1 rounded-2xl flex flex-col items-center justify-center gap-0.5 transition ${
+              active ? 'text-terra-green bg-terra-greenLight/70 font-extrabold' : 'text-stone-400 font-semibold hover:text-stone-600'
+            }">
+            <span class="text-lg leading-none">${item.icon}</span>
+            <span class="text-[10px]">${item.label}</span>
+          </button>
+        `;
+      }).join("");
+    }
+
+    function renderApp() {
+      const mainEl = document.getElementById("main-view");
+      if (!mainEl) return;
+
+      if (state.isLoading) {
+        mainEl.innerHTML = renderSkeletonList();
+        renderBottomNav();
+        return;
+      }
+
+      const routes = {
+        splash: renderSplashScreen,
+        onboarding: renderOnboardingScreen,
+        home: renderHomeScreen,
+        explore: renderExploreScreen,
+        detail: renderDetailScreen,
+        booking: renderBookingScreen,
+        payment: renderPaymentScreen,
+        eticket: renderEticketScreen,
+        bookings: renderBookingsScreen,
+        review: renderReviewScreen,
+        favorites: renderFavoritesScreen,
+        notifications: renderNotificationsScreen,
+        profile: renderProfileScreen,
+        partner: renderPartnerDashboardScreen
+      };
+
+      const renderer = routes[state.route] || renderHomeScreen;
+      mainEl.innerHTML = renderer();
+      renderBottomNav();
+    }
+
+    // Inisialisasi Hash Routing saat halaman dimuat
+    window.addEventListener("load", () => {
+      const hashRoute = window.location.hash.replace("#/", "");
+      if (hashRoute && ["home", "explore", "bookings", "favorites", "profile"].includes(hashRoute)) {
+        state.route = hashRoute;
+      }
+      renderApp();
+    });
+  </script>
+</body>
+</html>
