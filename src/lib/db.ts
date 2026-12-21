@@ -1,19 +1,26 @@
-import { Pool, PoolClient } from "pg";
+import { Pool, PoolClient, neonConfig } from "@neondatabase/serverless";
+import ws from "ws";
+
+neonConfig.webSocketConstructor = ws;
 
 declare global {
   // eslint-disable-next-line no-var
-  var __pgPool: Pool | undefined;
+  var __neonPool: Pool | undefined;
+}
+
+const connectionString = process.env.DATABASE_URL;
+if (!connectionString) {
+  throw new Error("DATABASE_URL is not configured");
 }
 
 export const pool: Pool =
-  globalThis.__pgPool ??
+  globalThis.__neonPool ??
   new Pool({
-    connectionString: process.env.DATABASE_URL,
+    connectionString,
     max: 10,
-    ssl: process.env.NODE_ENV === "production" ? { rejectUnauthorized: false } : undefined,
   });
 
-if (process.env.NODE_ENV !== "production") globalThis.__pgPool = pool;
+if (process.env.NODE_ENV !== "production") globalThis.__neonPool = pool;
 
 export async function query<T = any>(text: string, params?: unknown[]) {
   const res = await pool.query(text, params as any[]);

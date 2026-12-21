@@ -19,6 +19,7 @@ EXCEPTION WHEN duplicate_object THEN NULL; END $$;
 
 CREATE TABLE IF NOT EXISTS users (
   id            uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  clerk_id      text,
   email         text NOT NULL UNIQUE,
   name          text,
   phone         text,
@@ -27,6 +28,9 @@ CREATE TABLE IF NOT EXISTS users (
   created_at    timestamptz NOT NULL DEFAULT now(),
   deleted_at    timestamptz            -- hak hapus data (UU PDP)
 );
+
+ALTER TABLE users ADD COLUMN IF NOT EXISTS clerk_id text;
+CREATE UNIQUE INDEX IF NOT EXISTS idx_users_clerk_id ON users(clerk_id) WHERE clerk_id IS NOT NULL;
 
 CREATE TABLE IF NOT EXISTS host_profiles (
   user_id       uuid PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,

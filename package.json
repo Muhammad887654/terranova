@@ -5,23 +5,31 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
+    "build:cloudflare": "opennextjs-cloudflare build",
+    "preview:cloudflare": "opennextjs-cloudflare preview",
+    "deploy:cloudflare": "opennextjs-cloudflare deploy",
+    "build:pages": "node scripts/build-pages.mjs",
     "start": "next start",
     "typecheck": "tsc --noEmit",
-    "db:migrate": "psql \"$DATABASE_URL\" -f db/schema.sql",
-    "db:seed": "psql \"$DATABASE_URL\" -f db/seed.sql"
+    "db:migrate": "node --env-file=.env.local scripts/db-neon.mjs db/schema.sql",
+    "db:seed": "node --env-file=.env.local scripts/db-neon.mjs db/seed.sql"
   },
   "dependencies": {
+    "@clerk/nextjs": "^7.15.3",
+    "@neondatabase/serverless": "^1.2.2",
     "next": "^15.0.0",
-    "next-auth": "^5.0.0-beta.25",
     "pg": "^8.13.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
+    "ws": "^8.23.4",
     "zod": "^3.23.8"
   },
   "devDependencies": {
+    "@opennextjs/cloudflare": "1.21.2",
     "@types/node": "^22.0.0",
     "@types/pg": "^8.11.0",
     "@types/react": "^19.0.0",
+    "@types/ws": "^8.18.2",
     "typescript": "^5.6.0"
   }
 }
