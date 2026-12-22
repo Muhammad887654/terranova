@@ -8,6 +8,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script>
     tailwind.config = {
       theme: {
@@ -1434,7 +1436,7 @@
 
     /**
      * ============================================================================
-     * 9. LAYAR 3: JELAJAH, PENCARIAN, FILTER & PETA INTERAKTIF SVG
+     * 9. LAYAR 3: JELAJAH, PENCARIAN, FILTER & PETA INTERAKTIF
      * ============================================================================
      */
     function getFilteredDestinations() {
@@ -1473,7 +1475,7 @@
         (s.kidFriendlyOnly ? 1 : 0) +
         (s.facility ? 1 : 0);
 
-      return `
+      const html = `
         <div class="screen-fade">
           <!-- Sticky Search Header -->
           <div class="sticky top-0 z-20 bg-terra-cream/95 backdrop-blur-md px-4 pt-4 pb-3 border-b border-stone-200/70">
@@ -1539,12 +1541,63 @@
           </div>
         </div>
       `;
+      if (s.viewMode === "map") {
+        setTimeout(() => initRealExploreMap(results), 0);
+      }
+      return html;
     }
 
     function updateExploreResults() {
       const container = document.getElementById("explore-results-container");
       if (container) {
         container.innerHTML = renderExploreBody(getFilteredDestinations());
+        if (state.search.viewMode === "map") {
+          setTimeout(() => initRealExploreMap(getFilteredDestinations()), 0);
+        }
+      }
+    }
+
+    let realExploreMap = null;
+
+    function initRealExploreMap(destinations) {
+      const mapElement = document.getElementById("terra-real-map");
+      if (!mapElement || typeof L === "undefined") return;
+
+      if (realExploreMap) {
+        realExploreMap.remove();
+        realExploreMap = null;
+      }
+
+      realExploreMap = L.map(mapElement, { zoomControl: true }).setView([-6.9147, 107.6098], 9);
+      L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+        maxZoom: 19
+      }).addTo(realExploreMap);
+
+      const bounds = [];
+      destinations.forEach(dest => {
+        if (!dest.coords || !dest.coords.lat) return;
+        const [lat, lng] = dest.coords.lat.split(",").map(value => Number(value.trim()));
+        if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
+
+        bounds.push([lat, lng]);
+        const isSelected = dest.id === state.selectedDestId;
+        const icon = L.divIcon({
+          className: "",
+          html: `<button type="button" aria-label="${dest.name}" style="transform:translate(-50%,-100%)" class="flex items-center gap-1 rounded-full border ${isSelected ? "border-white bg-terra-green text-white ring-4 ring-green-700/30" : "border-stone-200 bg-white text-stone-800"} px-2 py-1 text-[10px] font-extrabold shadow-md"><span>${dest.heroEmoji}</span><span>${dest.tickets[0].priceAdult / 1000}k</span></button>`,
+          iconSize: [0, 0]
+        });
+        const marker = L.marker([lat, lng], { icon }).addTo(realExploreMap);
+        marker.on("click", () => {
+          state.selectedDestId = dest.id;
+          renderApp();
+        });
+      });
+
+      if (bounds.length > 1) {
+        realExploreMap.fitBounds(bounds, { padding: [28, 28], maxZoom: 12 });
+      } else if (bounds.length === 1) {
+        realExploreMap.setView(bounds[0], 12);
       }
     }
 
@@ -1569,44 +1622,7 @@
         return `
           <div class="space-y-3">
             <p class="text-xs text-stone-500 font-medium">Menampilkan <strong>${results.length}</strong> titik agrowisata di Jawa Barat</p>
-            <!-- Peta Ilustratif SVG Jawa Barat -->
-            <div class="relative w-full h-[360px] rounded-3xl overflow-hidden border border-emerald-200 shadow-inner bg-[#E6F2E8]">
-              <svg viewBox="0 0 100 100" class="w-full h-full preserve-3d">
-                <!-- Kontur Wilayah & Pegunungan -->
-                <path d="M0,15 Q30,5 60,18 T100,12 L100,100 L0,100 Z" fill="#D5EAD9"/>
-                <path d="M0,45 Q40,35 70,50 T100,42 L100,100 L0,100 Z" fill="#C4E1CA"/>
-                <!-- Sungai Citarum Ilustratif -->
-                <path d="M45,75 Q35,55 48,40 T20,10" fill="none" stroke="#93C5FD" stroke-width="1.6" stroke-linecap="round"/>
-                <!-- Jalan Utama -->
-                <path d="M15,30 L52,36 L80,68" fill="none" stroke="#FDE68A" stroke-width="1.4" stroke-dasharray="2,1"/>
-                <!-- Label Wilayah -->
-                <text x="14" y="26" font-size="3.4" fill="#3F6212" font-weight="bold">CIANJUR</text>
-                <text x="45" y="17" font-size="3.4" fill="#3F6212" font-weight="bold">LEMBANG</text>
-                <text x="51" y="42" font-size="3.6" fill="#1E4D2B" font-weight="bold">BANDUNG</text>
-                <text x="20" y="61" font-size="3.4" fill="#3F6212" font-weight="bold">CIWIDEY</text>
-                <text x="36" y="82" font-size="3.4" fill="#3F6212" font-weight="bold">PANGALENGAN</text>
-                <text x="72" y="62" font-size="3.4" fill="#3F6212" font-weight="bold">GARUT</text>
-              </svg>
-
-              <!-- Pin Destinasi -->
-              ${results.map(d => {
-                const isSelected = d.id === activePinDest.id;
-                return `
-                  <button onclick="state.selectedDestId='${d.id}'; renderApp();"
-                    style="left: ${d.coords.x}%; top: ${d.coords.y}%;"
-                    class="absolute -translate-x-1/2 -translate-y-1/2 transition-transform ${isSelected ? 'scale-110 z-20' : 'z-10 hover:scale-105'}">
-                    <div class="px-2.5 py-1 rounded-full shadow-md flex items-center gap-1 text-[10px] font-extrabold border ${
-                      isSelected
-                        ? 'bg-terra-green text-white border-white ring-4 ring-terra-green/30'
-                        : 'bg-white text-stone-800 border-stone-200'
-                    }">
-                      <span>${d.heroEmoji}</span>
-                      <span>${(d.tickets[0].priceAdult / 1000)}k</span>
-                    </div>
-                  </button>
-                `;
-              }).join("")}
-            </div>
+            <div id="terra-real-map" class="w-full h-[360px] rounded-3xl overflow-hidden border border-emerald-200 shadow-inner bg-[#E6F2E8] z-0"></div>
 
             <!-- Preview Card Destinasi Terpilih di Peta -->
             <div onclick="openDetail('${activePinDest.id}')" class="bg-white p-3.5 rounded-3xl border border-stone-200 shadow-md flex items-center gap-3.5 cursor-pointer">
