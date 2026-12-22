@@ -6,6 +6,7 @@ import { query, withTx } from "@/lib/db";
 import { releaseBooking } from "@/lib/bookings";
 import { calcBookingAmounts } from "@/lib/pricing";
 import { createSnapTransaction } from "@/lib/midtrans";
+import { sendBookingConfirmation } from "@/lib/resend";
 
 const Body = z.object({
   packageId: z.string().uuid(),
@@ -61,6 +62,18 @@ export async function POST(req: NextRequest) {
         `INSERT INTO payments (booking_id, provider_ref, snap_token, amount_idr) VALUES ($1,$2,$3,$4)`,
         [booking.id, booking.code, snap.token, booking.total],
       );
+      try {
+        await sendBookingConfirmation({
+          to: user.email,
+          customerName: user.name ?? "Traveler",
+          bookingCode: booking.code,
+          packageName: booking.title,
+          totalIdr: booking.total,
+          redirectUrl: snap.redirect_url,
+        });
+      } catch (e) {
+        console.error("[bookings.POST][resend]", e);
+      }
       return NextResponse.json({ bookingId: booking.id, code: booking.code, snapToken: snap.token, redirectUrl: snap.redirect_url }, { status: 201 });
     } catch (e) {
       await releaseBooking(booking.id, "cancelled"); // gagal bayar -> kembalikan kapasitas
